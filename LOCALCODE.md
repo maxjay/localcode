@@ -145,9 +145,23 @@ telemetry call sites):
   behavior now. Removing them means schema+protocol+openapi+client codegen
   churn for zero functional change, and this environment can't run the
   generator to verify it (see Validation).
-- The two `unavailable("Sharing")`/`unavailable("Unsharing")` TUI command
-  stubs and the `share.mdx` docs page (+ translations) describing a hosted
-  feature that isn't implemented — cosmetic, left for a future doc/cleanup pass.
+- ~~The two `unavailable("Sharing")`/`unavailable("Unsharing")` TUI command
+  stubs~~ — removed, along with their default keybinds (`session.share`/
+  `session.unshare` in `packages/tui/src/config/keybind.ts` and their v1
+  alias/default-keybind pairs in `config/v1/keybind.ts`), the now-dead
+  `unavailable()` helper, the `"session.share"` literal in the
+  `TuiEvent.CommandExecute` schema union (`packages/schema/src/tui-event.ts`
+  — a `Schema.Union([Literals, String])`, so this was a docs-only literal,
+  not a validation gate), and the `share.mdx` docs page in all 18 languages.
+  Left alone: other docs pages (`config.mdx`, `tui.mdx`, `index.mdx`, etc.,
+  across 18 locales) still link to `/docs/share`, now a 404 — no link
+  checker runs in CI, and fixing translated prose across 18 locale trees
+  for one dead cross-link is out of proportion to this cleanup; and the
+  historical DB migration `20260127222353_familiar_lady_ursula.ts` that
+  created a `session_share` table — migrations are immutable once applied,
+  never edit or delete a past one. `packages/client/src/promise/generated/types.ts`
+  still lists `"session.share"` — it's generated output; needs
+  `bun run generate` from `packages/client` to resync, not a hand edit.
 - `packages/desktop/src/main/updater/*` — the Electron app's own update
   checker. It's gated by `UPDATER_ENABLED = app.isPackaged && CHANNEL !== "dev"`,
   and nothing in our local build flow sets `OPENCODE_CHANNEL` to `beta`/`prod`
