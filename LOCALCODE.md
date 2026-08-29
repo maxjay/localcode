@@ -325,3 +325,41 @@ telemetry call sites):
   up; making config fully self-contained (e.g. shipping the schema locally
   and pointing `$schema` at a local path) is in-core surgery, not a package
   deletion — future pass.
+
+## Task 20: found `packages/web` still in the workspace, removed it
+
+After the phase 1-3 passes above, a sweep of `packages/*` against the
+original removal list turned up one whole package that had been missed:
+**`packages/web`** (`@opencode-ai/web`), the Astro-based docs/marketing
+site that was deployed to `opencode.ai` — distinct from `packages/app`
+(the actual product Web UI, which is kept). It builds via
+`@astrojs/cloudflare`, had a `dev:remote` script hitting
+`https://api.opencode.ai`, and nothing in `app`/`cli`/`core`/`server`
+imported anything from it — same category as `packages/www`/`enterprise`
+(already removed), just missed because it wasn't obviously named
+"marketing site". Its `content/docs/*/zen.mdx` (18 locales) were also
+stale docs for the hosted-auth "zen" feature whose code was removed in
+Task 12.
+
+Also removed at the same time: the OSS-community-management GitHub
+workflows that only make sense for a public repo with real issue/PR/
+Discord traffic — `close-issues.yml`, `close-prs.yml`,
+`compliance-close.yml`, `docs-locale-sync.yml`, `docs-update.yml`
+(the latter two specifically synced/built `packages/web`'s docs),
+`duplicate-issues.yml`, `notify-discord.yml`, `pr-management.yml`,
+`pr-standards.yml`, `triage.yml`, `review.yml` (an OWNER/MEMBER-gated
+`/review` slash-command bot). Kept: `storybook.yml`, `test.yml`,
+`typecheck.yml` — actual CI.
+
+Updated `README.md` to drop the two lines that pointed at
+`packages/web` (a screenshot asset path and a "docs live at
+packages/web/src/content/docs" pointer, both now dangling).
+
+Validated: `bun install` (lockfile updated, no workspace resolution
+errors), `bun turbo typecheck --concurrency=3` — turbo's own package
+scope list no longer includes `@opencode-ai/web`, and all 23 remaining
+packages typecheck clean. One harmless dangling reference left as-is:
+`packages/desktop/scripts/copy-metainfo.ts` points at a screenshot
+under `anomalyco/opencode`'s GitHub raw content URL (external, for
+Linux AppStream metadata) — not a reference to the deleted local
+package.

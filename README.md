@@ -7,8 +7,6 @@
 </p>
 <p align="center">A fully local AI coding agent, forked from OpenCode.</p>
 
-![OpenCode Terminal UI](packages/web/src/assets/lander/screenshot.png)
-
 ---
 
 `localcode` is a fork of [OpenCode](https://opencode.ai) reduced to run entirely on
@@ -51,8 +49,3 @@ localcode includes two built-in agents you can switch between with the `Tab` key
 
 Also included is a **general** subagent for complex searches and multistep tasks.
 This is used internally and can be invoked using `@general` in messages.
-
-### Documentation
-
-Docs live alongside the Web UI at `packages/web/src/content/docs`. Run
-`bun run dev:web` and visit `/docs` locally to browse them.
