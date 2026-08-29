@@ -62,6 +62,33 @@ by this reduction. A full `bun install` + `bun run typecheck` should be
 re-run in an environment with GitHub access to that tarball to fully close
 this out.
 
+## Phase 2: no shipping, no in-core cloud features
+
+Everything is now built locally, not published anywhere, and there is no
+hosted auth, sharing, or telemetry left inside the packages we kept.
+
+### No shipping
+
+| Domain | What it was | Status |
+|---|---|---|
+| `.github/workflows/publish.yml`, `publish-vscode.yml`, `.github/publish-python-sdk.yml` (dead/commented), `nix-eval.yml`, `nix-hashes.yml` | CI pipelines that code-signed (Apple/Azure) and published to npm, VS Code Marketplace/OpenVSX, GitHub Releases, GHCR, AUR, and nixpkgs | ☑ |
+| `script/publish.ts`, `script/release/`, `script/version.ts`, `script/reserve-package-names.ts`, `script/changelog.ts`, `script/raw-changelog.ts`, `script/sign-windows.ps1`, `script/update-artifact.ts` | Root release orchestration, version bumping, changelog generation, Windows code-signing, and the update-ping client for the (already-deleted) `packages/updates` worker | ☑ |
+| Every package's own `script/publish.ts` (`ai`, `cli` incl. `postinstall.mjs`, `client`, `codemode`, `core`, `plugin`, `protocol`, `schema`, `sdk`, `server`, `simulation`, `theme`, `ui`) | Per-package `npm publish` scripts, only ever invoked by the root orchestrator above | ☑ |
+| `sdks/vscode/script/publish`, `sdks/vscode/script/release` | VS Code extension's own marketplace publish/release scripts (the extension itself is kept) | ☑ |
+| Root `install` script | The `curl \| bash` installer for externally-hosted CLI releases | ☑ |
+| `nix/opencode.nix`, `nix/desktop.nix`, `nix/electron.nix`, `nix/node_modules.nix`, `nix/hashes.json`, `nix/scripts/` | Reproducible nixpkgs-distribution package derivations | ☑ |
+| `flake.nix` | Trimmed to just its local `devShell` — the `overlays`/`packages` outputs (nixpkgs distribution) removed | ☑ |
+| `packages/desktop/electron-builder.config.ts`, `packages/desktop/scripts/utils.ts` | Windows code-signing hooks that shelled out to the now-deleted `sign-windows.ps1` | ☑ |
+| `.opencode/command/changelog.md` | AI slash-command that generated release changelog entries via the deleted `script/raw-changelog.ts` | ☑ |
+| `.github/workflows/test.yml` | Dropped the "Verify published codemode package" dry-run step for the deleted `packages/codemode/script/publish.ts` | ☑ |
+
+Left alone deliberately: `packages/sdk/script/verify-package.ts` (a pack-integrity
+sanity check, not a publish action) and `packages/codemode`'s own build/test
+scripts. `.opencode/command/translate.md` and `issues.md` are community/public-repo
+automation adjacent to shipping but weren't touched this pass — flagged below.
+
+### In-core cloud/auth/share code (in progress)
+
 ## Candidates identified but out of scope for this pass
 
 Found while surveying, not yet acted on — flagging for a future pass rather
