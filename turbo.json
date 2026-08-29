@@ -15,9 +15,6 @@
       "outputs": [],
       "cache": false
     },
-    "@opencode-ai/enterprise#typecheck": {
-      "dependsOn": ["@opencode-ai/core#typecheck"]
-    },
     "@opencode-ai/sdk#typecheck": {
       "dependsOn": ["@opencode-ai/core#typecheck"]
     },

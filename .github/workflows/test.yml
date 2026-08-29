@@ -171,11 +171,6 @@ jobs:
         working-directory: packages/client
         run: bun run check:generated
 
-      - name: Check generated documentation
-        if: runner.os == 'Linux'
-        working-directory: packages/www
-        run: bun run check:generated
-
   e2e:
     name: e2e (${{ matrix.settings.name }})
     needs: affected

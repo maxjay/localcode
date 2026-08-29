@@ -27,11 +27,11 @@ level.
 
 | # | Domain | What it was | Status |
 |---|--------|-------------|--------|
-| 1 | `packages/identity` | Brand/logo assets, already unreferenced by any package import | ☐ |
-| 2 | `packages/posts` | Blog, deployed to Cloudflare Pages | ☐ |
-| 3 | `packages/updates` | Cloudflare Worker serving update-check pings | ☐ |
-| 4 | `packages/www` | opencode.ai marketing site + docs site generator | ☐ |
-| 5 | `packages/enterprise` | Enterprise/Teams marketing SSR app | ☐ |
+| 1 | `packages/identity` | Brand/logo assets, already unreferenced by any package import | ☑ |
+| 2 | `packages/posts` | Blog, deployed to Cloudflare Pages | ☑ |
+| 3 | `packages/updates` | Cloudflare Worker serving update-check pings | ☑ |
+| 4 | `packages/www` | opencode.ai marketing site + docs site generator | ☑ |
+| 5 | `packages/enterprise` | Enterprise/Teams marketing SSR app | ☑ |
 | 6 | `packages/stats` (server/app/core) | Hosted model-usage telemetry + leaderboard | ☐ |
 | 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☐ |
 | 8 | `packages/containers` | Dockerfiles for CI release builds | ☐ |
@@ -61,3 +61,11 @@ client surfaces" than pure cloud-SaaS infra:
 - `.changeset/` — AGENTS.md says changesets aren't used here; one stray file
   exists. Small, unrelated to cloud infra, cheap to clean up separately.
 - 18 translated `README.*.md` files — bloat, not cloud-related.
+- `packages/cli/src/config/schema.ts` `SchemaURL` (`https://opencode.ai/v2/cli.json`)
+  — config files still get a `$schema` pointing at an externally-hosted
+  schema (previously generated into `packages/www/public/cli.json`, now a
+  dangling generation step we removed from `script/generate.ts`). Editors
+  can still resolve it against the live opencode.ai as long as that stays
+  up; making config fully self-contained (e.g. shipping the schema locally
+  and pointing `$schema` at a local path) is in-core surgery, not a package
+  deletion — future pass.
