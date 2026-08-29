@@ -1393,11 +1393,11 @@ test("reconciles only changed MCP server config", async () => {
           new ConfigMCP.Remote({ type: "remote", url: server.url, oauth: false, codemode })
         const added = new ConfigMCP.Local({ type: "local", command: ["unused"], disabled: true })
         const dynamic = new ConfigMCP.Local({ type: "local", command: ["unused"], disabled: true })
-        const document = (servers: Record<string, typeof ConfigMCP.Server.Type>, username?: string) =>
+        const document = (servers: Record<string, typeof ConfigMCP.Server.Type>, shell?: string) =>
           new Document({
             type: "document",
             info: new Info({
-              username,
+              shell,
               mcp: new ConfigMCP.Info({ servers }),
             }),
           })
