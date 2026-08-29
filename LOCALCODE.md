@@ -87,7 +87,45 @@ sanity check, not a publish action) and `packages/codemode`'s own build/test
 scripts. `.opencode/command/translate.md` and `issues.md` are community/public-repo
 automation adjacent to shipping but weren't touched this pass — flagged below.
 
-### In-core cloud/auth/share code (in progress)
+### In-core cloud/auth/share code
+
+Survey findings (grepped `core`, `cli`, `server`, `protocol`, `schema`, `client`,
+`sdk`, `tui`, `app`, `desktop` for hosted auth, sharing, auto-update, and
+telemetry call sites):
+
+- **Hosted auth is real and live**: `packages/core/src/plugin/provider/opencode.ts`
+  is a built-in provider plugin that runs a device-code OAuth flow against
+  `https://opencode.ai/console` (the exact backend `packages/console`
+  implemented, already deleted) and fetches provider config from
+  `<server>/api/config`. Registered in `packages/core/src/plugin/provider.ts`.
+  To remove — it's the "opencode zen" cloud model gateway, unrelated to the
+  local provider proxy.
+- **Auto-updater is real and live, and the bigger find**: `packages/cli/src/services/updater.ts`
+  (+ `updater-action.ts`, `updater.test.ts`) calls `https://update.opencode.ai/api/...`
+  (the exact Cloudflare Worker `packages/updates` implemented, already deleted)
+  by default on CLI startup, and can shell out to `curl https://opencode.ai/v2/install`
+  to self-upgrade. Wired in from `server-process.ts`, `index.ts`,
+  `framework/runtime.ts`, `commands/handlers/default.ts`. This is the one
+  component that reaches the internet unconditionally unless
+  `OPENCODE_LOCAL`/`OPENCODE_DISABLE_AUTOUPDATE` is set — top priority to remove.
+- **Session sharing is not actually implemented in this v2 codebase** — no
+  network sync code exists anywhere (`opncd.ai`, `/api/share`, etc. all came
+  up empty). What exists is only: two TUI command stubs
+  (`session.share`/`session.unshare` in `packages/tui/src/routes/session/index.tsx`)
+  whose handlers are literally `() => unavailable("Sharing")`; a dormant
+  `share`/`autoshare` config schema field in `packages/core`/`packages/schema`
+  that nothing reads to gate behavior; legacy v1 session-migration types; and
+  a docs page (`packages/web/src/content/docs/share.mdx` + 21 translations)
+  describing a hosted feature that doesn't exist here. Low-risk cleanup:
+  remove the dead stub commands and the misleading docs; leave the harmless
+  dormant config field (generic config plumbing, not worth the schema churn).
+- **Telemetry is real**: Sentry crash reporting is wired into `packages/app`
+  (`entry.tsx`, `app.tsx`, `shell/errors/error.tsx`, `vite.config.ts`,
+  `vite.pwa.ts`) and `packages/desktop` (`renderer/startup/sentry.ts`,
+  `renderer/index.tsx`, `electron.vite.config.ts`). No PostHog found outside
+  the already-deleted `script/stats.ts`.
+- The `opencode stats` CLI command (`packages/cli/src/commands/handlers/stats.ts`)
+  only queries the user's own local server — not a cloud service. Left alone.
 
 ## Candidates identified but out of scope for this pass
 
