@@ -29,7 +29,6 @@ export interface SoundSettings {
 export interface Settings {
   general: {
     autoSave: boolean
-    releaseNotes: boolean
     showFileTree: boolean
     showNavigation: boolean
     showSearch: boolean
@@ -118,7 +117,6 @@ export function terminalFontFamily(font: string | undefined) {
 const defaultSettings: Settings = {
   general: {
     autoSave: true,
-    releaseNotes: true,
     showFileTree: false,
     showNavigation: false,
     showSearch: false,
@@ -210,10 +208,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         autoSave: withFallback(() => store.general?.autoSave, defaultSettings.general.autoSave),
         setAutoSave(value: boolean) {
           setStore("general", "autoSave", value)
-        },
-        releaseNotes: withFallback(() => store.general?.releaseNotes, defaultSettings.general.releaseNotes),
-        setReleaseNotes(value: boolean) {
-          setStore("general", "releaseNotes", value)
         },
         showFileTree,
         setShowFileTree(value: boolean) {

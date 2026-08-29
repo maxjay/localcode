@@ -8,7 +8,6 @@ import { DesktopInitialization } from "./lifecycle/desktop-initialization"
 import { ApplicationLifecycle } from "./lifecycle"
 import { BackgroundService } from "./service/background-service"
 import { DesktopCli } from "./service/desktop-cli"
-import { UpdaterLive } from "./updater/live"
 
 const runIpc = Effect.fn("Desktop.runIpc")(function* () {
   const lifecycle = yield* ApplicationLifecycle.Service
@@ -25,7 +24,6 @@ runIpc().pipe(
   Effect.provide(Ipc.layer),
   Effect.provide(BackgroundService.layer),
   Effect.provide(DesktopCli.layer),
-  Effect.provide(UpdaterLive.layer),
   Effect.provide(DesktopInitialization.layer),
   Effect.provide(ApplicationLifecycle.layer),
   Effect.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)),

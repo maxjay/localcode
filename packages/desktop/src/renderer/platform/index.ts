@@ -1,9 +1,4 @@
-import {
-  ACCEPTED_FILE_EXTENSIONS,
-  ServerConnection,
-  type Platform,
-  type UpdaterPlatform,
-} from "@opencode-ai/app/desktop"
+import { ACCEPTED_FILE_EXTENSIONS, ServerConnection, type Platform } from "@opencode-ai/app/desktop"
 import type { ElectronAPI } from "../api-types"
 import { setPinchZoomEnabled, webviewZoom } from "../window/zoom"
 import { windowFullscreen } from "../window/fullscreen"
@@ -17,11 +12,7 @@ export type DesktopWindowState = {
   version: string
 }
 
-export function createDesktopPlatform(
-  api: ElectronAPI,
-  windowState: DesktopWindowState,
-  updater: UpdaterPlatform,
-): Platform {
+export function createDesktopPlatform(api: ElectronAPI, windowState: DesktopWindowState): Platform {
   const os = desktopOS()
   return {
     platform: "desktop",
@@ -30,7 +21,6 @@ export function createDesktopPlatform(
     windowID: windowState.id,
     ...createDesktopFiles(api, os, ACCEPTED_FILE_EXTENSIONS),
     ...createDesktopStorage(api),
-    updater,
     exportDebugLogs: () => api.exportDebugLogs(),
     setForceFocus: (enabled) => api.setForceFocus(enabled),
     recordFatalRendererError: (error) => api.recordFatalRendererError(error),

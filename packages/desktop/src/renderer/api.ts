@@ -1,5 +1,4 @@
 import type { ElectronAPI } from "./api-types"
-import type { UpdaterState } from "@opencode-ai/app/updater"
 import { invoke, listen, send } from "./ipc-client"
 
 type Mutable<Value> =
@@ -12,15 +11,6 @@ type Mutable<Value> =
 const mutable = <Value>(value: Value) => value as Mutable<Value>
 const toArrayBuffer = (value: Uint8Array) =>
   value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer
-
-const updaterCallbacks = new Set<(state: UpdaterState) => void>()
-let updaterState: UpdaterState | undefined
-let updaterSubscription: Promise<void> | undefined
-let updaterListener: (() => void) | undefined
-const updaterHandler = (state: UpdaterState) => {
-  updaterState = state
-  updaterCallbacks.forEach((callback) => callback(state))
-}
 
 export const api: ElectronAPI = {
   awaitInitialization: () => invoke("AppAwaitInitialization"),
@@ -45,27 +35,6 @@ export const api: ElectronAPI = {
     addServer: (distro) => invoke("WslAddServer", { distro }),
     removeServer: (id) => invoke("WslRemoveServer", { id }),
     startServer: (id) => invoke("WslStartServer", { id }),
-  },
-  updater: {
-    subscribe: async (cb) => {
-      updaterCallbacks.add(cb)
-      if (updaterState) cb(updaterState)
-      if (!updaterSubscription) {
-        updaterListener = listen("UpdaterStateChanged", (event) => updaterHandler(mutable(event.state)))
-        updaterSubscription = invoke("UpdaterSubscribe")
-      }
-      await updaterSubscription
-      return () => {
-        updaterCallbacks.delete(cb)
-        if (updaterCallbacks.size > 0) return
-        updaterListener?.()
-        updaterListener = undefined
-        updaterSubscription = undefined
-        void invoke("UpdaterUnsubscribe")
-      }
-    },
-    check: () => invoke("UpdaterCheck"),
-    install: () => invoke("UpdaterInstall"),
   },
   consumeInitialDeepLinks: () => invoke("AppConsumeInitialDeepLinks").then(mutable),
   getDefaultServerUrl: () => invoke("AppGetDefaultServerUrl"),

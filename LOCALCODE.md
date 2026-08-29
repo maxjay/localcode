@@ -25,20 +25,20 @@ packages (`core`, `cli`, `server`, `protocol`, `schema`, `client`, `sdk`,
 from any package below — removal is structurally safe at the package-graph
 level.
 
-| # | Domain | What it was | Status |
-|---|--------|-------------|--------|
-| 1 | `packages/identity` | Brand/logo assets, already unreferenced by any package import | ☑ |
-| 2 | `packages/posts` | Blog, deployed to Cloudflare Pages | ☑ |
-| 3 | `packages/updates` | Cloudflare Worker serving update-check pings | ☑ |
-| 4 | `packages/www` | opencode.ai marketing site + docs site generator | ☑ |
-| 5 | `packages/enterprise` | Enterprise/Teams marketing SSR app | ☑ |
-| 6 | `packages/stats` (server/app/core), root `STATS.md` + `script/stats.ts` | Hosted model-usage telemetry + leaderboard, plus the PostHog download-stats cron script | ☑ |
-| 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☑ |
-| 8 | `packages/containers` | Dockerfiles for CI release builds | ☑ |
-| 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☑ |
-| 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☑ |
-| 11 | `github/`, `.github/workflows/opencode.yml` | The `opencode` GitHub Action wrapper (cloud CI integration + PR-comment bot triggering it) | ☑ |
-| 12 | Root config cleanup | `package.json` workspaces/scripts/deps, `turbo.json` task entries, dangling `.github/workflows/*` | ☑ (done incrementally alongside each domain above) |
+| #   | Domain                                                                  | What it was                                                                                       | Status                                              |
+| --- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 1   | `packages/identity`                                                     | Brand/logo assets, already unreferenced by any package import                                     | ☑                                                  |
+| 2   | `packages/posts`                                                        | Blog, deployed to Cloudflare Pages                                                                | ☑                                                  |
+| 3   | `packages/updates`                                                      | Cloudflare Worker serving update-check pings                                                      | ☑                                                  |
+| 4   | `packages/www`                                                          | opencode.ai marketing site + docs site generator                                                  | ☑                                                  |
+| 5   | `packages/enterprise`                                                   | Enterprise/Teams marketing SSR app                                                                | ☑                                                  |
+| 6   | `packages/stats` (server/app/core), root `STATS.md` + `script/stats.ts` | Hosted model-usage telemetry + leaderboard, plus the PostHog download-stats cron script           | ☑                                                  |
+| 7   | `packages/function`                                                     | SST Lambda (GitHub App API glue)                                                                  | ☑                                                  |
+| 8   | `packages/containers`                                                   | Dockerfiles for CI release builds                                                                 | ☑                                                  |
+| 9   | `packages/console` (app/core/function/mail/resource/support)            | Hosted account/billing/support SaaS console (~50M)                                                | ☑                                                  |
+| 10  | `infra/`, root `sst.config.ts`, root `sst-env.d.ts`                     | SST/AWS/Cloudflare infra-as-code tying the above together                                         | ☑                                                  |
+| 11  | `github/`, `.github/workflows/opencode.yml`                             | The `opencode` GitHub Action wrapper (cloud CI integration + PR-comment bot triggering it)        | ☑                                                  |
+| 12  | Root config cleanup                                                     | `package.json` workspaces/scripts/deps, `turbo.json` task entries, dangling `.github/workflows/*` | ☑ (done incrementally alongside each domain above) |
 
 Root-level docs describing a deleted service (e.g. `STATS.md`) are removed
 alongside that domain.
@@ -73,8 +73,58 @@ external, so it only checks syntax/JSX, not types) against every file this
 phase edited — all passed; (3) manually tracing each `Effect` requirement-
 type union (`framework/runtime.ts`) to keep it consistent with what
 `index.ts`/`server-process.ts` actually `Effect.provide` after removing
-`Updater.layer`. Still worth a real `bun install && bun run typecheck` in
-an environment with GitHub access, same as Phase 1.
+`Updater.layer`. Superseded below — `bun install` now works.
+
+### Getting `bun install` to actually work
+
+The `ghostty-web` 403 wasn't a proxy/network fluke: `packages/app` depended
+on `anomalyco/ghostty-web` via bun's `github:` spec, which — regardless of
+whether it's written as `github:owner/repo#sha` or `git+https://github.com/...`,
+bun always resolves GitHub-hosted git dependencies through the GitHub REST
+API tarball endpoint, never a plain `git clone`. This session's GitHub
+access is gated per-repo at that exact API, while anonymous `git clone` of
+the same public repo works fine — confirmed via `add_repo`. Getting push
+access to fork the file-a-bug-fix in ourselves was refused for a repo
+unrelated to this account, as it should be.
+
+Fix: vendored `ghostty-web` as a git submodule at `vendor/ghostty-web`
+(pinned to the exact commit already in use), added it to the root bun
+workspace, and pointed `packages/app` at it via `workspace:*` instead of
+the `github:` spec — no GitHub API call needed at install time at all now.
+Also fixed a real bug found in the vendored copy along the way: its
+`tsconfig.json` referenced the old `bun-types` package name instead of its
+own `@types/bun` devDependency, breaking its own `typecheck` script.
+
+Since this makes local edits to `ghostty-web` possible (as the user asked),
+and a submodule can't durably carry commits pushed nowhere, the plan is to
+point `vendor/ghostty-web`'s remote at a fork under the user's own GitHub
+account once created, rather than upstream `anomalyco/ghostty-web` — in
+progress.
+
+With this fixed, `bun install` now fully succeeds (4032 packages,
+`bun.lock` shrinks by ~3300 lines as it finally drops every deleted SaaS
+package's dependency tree), and:
+
+- `bun run typecheck` (all 23 typecheckable packages, including every one
+  touched by every phase of this work) — **all pass**, re-confirmed after
+  each subsequent phase.
+- `bun turbo test` (the sanctioned way to run everything — root `bun test`
+  is deliberately blocked by `bunfig.toml`'s `root = "./do-not-run-tests-from-root"`)
+  — clean except three environment limitations in this sandbox, none
+  related to any change in this doc, each confirmed by reproducing outside
+  the full suite:
+  - `@opencode-ai/server`'s OpenAI-OAuth-callback port-fallback tests bind
+    both `127.0.0.1` and `::1`; this container has no IPv6
+    (`/proc/net/if_inet6` empty), so the `::1` bind never behaves as the
+    test expects and every subsequent test in that file sees `EADDRINUSE`.
+  - `packages/core`'s `util.flock`/`util.effect-flock` "fails on unwritable
+    lock roots" tests `chmod` a directory to simulate a permission error;
+    this container runs as root, which ignores the Unix permission bits
+    those tests rely on.
+  - `packages/desktop`'s `drafts.test.ts` needs `node:sqlite`, unavailable
+    in this sandbox's Bun 1.3.11.
+- `bun run generate` (protocol + client codegen) now runs, closing the
+  generated-artifact drift flagged throughout this doc.
 
 ## Phase 2: no shipping, no in-core cloud features
 
@@ -83,18 +133,18 @@ hosted auth, sharing, or telemetry left inside the packages we kept.
 
 ### No shipping
 
-| Domain | What it was | Status |
-|---|---|---|
-| `.github/workflows/publish.yml`, `publish-vscode.yml`, `.github/publish-python-sdk.yml` (dead/commented), `nix-eval.yml`, `nix-hashes.yml` | CI pipelines that code-signed (Apple/Azure) and published to npm, VS Code Marketplace/OpenVSX, GitHub Releases, GHCR, AUR, and nixpkgs | ☑ |
-| `script/publish.ts`, `script/release/`, `script/version.ts`, `script/reserve-package-names.ts`, `script/changelog.ts`, `script/raw-changelog.ts`, `script/sign-windows.ps1`, `script/update-artifact.ts` | Root release orchestration, version bumping, changelog generation, Windows code-signing, and the update-ping client for the (already-deleted) `packages/updates` worker | ☑ |
-| Every package's own `script/publish.ts` (`ai`, `cli` incl. `postinstall.mjs`, `client`, `codemode`, `core`, `plugin`, `protocol`, `schema`, `sdk`, `server`, `simulation`, `theme`, `ui`) | Per-package `npm publish` scripts, only ever invoked by the root orchestrator above | ☑ |
-| `sdks/vscode/script/publish`, `sdks/vscode/script/release` | VS Code extension's own marketplace publish/release scripts (the extension itself is kept) | ☑ |
-| Root `install` script | The `curl \| bash` installer for externally-hosted CLI releases | ☑ |
-| `nix/opencode.nix`, `nix/desktop.nix`, `nix/electron.nix`, `nix/node_modules.nix`, `nix/hashes.json`, `nix/scripts/` | Reproducible nixpkgs-distribution package derivations | ☑ |
-| `flake.nix` | Trimmed to just its local `devShell` — the `overlays`/`packages` outputs (nixpkgs distribution) removed | ☑ |
-| `packages/desktop/electron-builder.config.ts`, `packages/desktop/scripts/utils.ts` | Windows code-signing hooks that shelled out to the now-deleted `sign-windows.ps1` | ☑ |
-| `.opencode/command/changelog.md` | AI slash-command that generated release changelog entries via the deleted `script/raw-changelog.ts` | ☑ |
-| `.github/workflows/test.yml` | Dropped the "Verify published codemode package" dry-run step for the deleted `packages/codemode/script/publish.ts` | ☑ |
+| Domain                                                                                                                                                                                                   | What it was                                                                                                                                                             | Status |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `.github/workflows/publish.yml`, `publish-vscode.yml`, `.github/publish-python-sdk.yml` (dead/commented), `nix-eval.yml`, `nix-hashes.yml`                                                               | CI pipelines that code-signed (Apple/Azure) and published to npm, VS Code Marketplace/OpenVSX, GitHub Releases, GHCR, AUR, and nixpkgs                                  | ☑     |
+| `script/publish.ts`, `script/release/`, `script/version.ts`, `script/reserve-package-names.ts`, `script/changelog.ts`, `script/raw-changelog.ts`, `script/sign-windows.ps1`, `script/update-artifact.ts` | Root release orchestration, version bumping, changelog generation, Windows code-signing, and the update-ping client for the (already-deleted) `packages/updates` worker | ☑     |
+| Every package's own `script/publish.ts` (`ai`, `cli` incl. `postinstall.mjs`, `client`, `codemode`, `core`, `plugin`, `protocol`, `schema`, `sdk`, `server`, `simulation`, `theme`, `ui`)                | Per-package `npm publish` scripts, only ever invoked by the root orchestrator above                                                                                     | ☑     |
+| `sdks/vscode/script/publish`, `sdks/vscode/script/release`                                                                                                                                               | VS Code extension's own marketplace publish/release scripts (the extension itself is kept)                                                                              | ☑     |
+| Root `install` script                                                                                                                                                                                    | The `curl \| bash` installer for externally-hosted CLI releases                                                                                                         | ☑     |
+| `nix/opencode.nix`, `nix/desktop.nix`, `nix/electron.nix`, `nix/node_modules.nix`, `nix/hashes.json`, `nix/scripts/`                                                                                     | Reproducible nixpkgs-distribution package derivations                                                                                                                   | ☑     |
+| `flake.nix`                                                                                                                                                                                              | Trimmed to just its local `devShell` — the `overlays`/`packages` outputs (nixpkgs distribution) removed                                                                 | ☑     |
+| `packages/desktop/electron-builder.config.ts`, `packages/desktop/scripts/utils.ts`                                                                                                                       | Windows code-signing hooks that shelled out to the now-deleted `sign-windows.ps1`                                                                                       | ☑     |
+| `.opencode/command/changelog.md`                                                                                                                                                                         | AI slash-command that generated release changelog entries via the deleted `script/raw-changelog.ts`                                                                     | ☑     |
+| `.github/workflows/test.yml`                                                                                                                                                                             | Dropped the "Verify published codemode package" dry-run step for the deleted `packages/codemode/script/publish.ts`                                                      | ☑     |
 
 Left alone deliberately: `packages/sdk/script/verify-package.ts` (a pack-integrity
 sanity check, not a publish action) and `packages/codemode`'s own build/test
@@ -158,13 +208,22 @@ telemetry call sites):
   loop on every local server), `index.ts`, `framework/runtime.ts`'s
   requirement types, and the one-shot check in `commands/handlers/default.ts`.
 
+**Also removed, once `bun install` started working (see "Getting `bun install` to work" below):**
+
+- `share`, `autoshare`, `autoupdate`, `enterprise`, `username` config fields
+  from `packages/schema/src/config.ts` and their handling in
+  `packages/core/src/config/normalize.ts` — none had a runtime reader left.
+  `normalize.ts` now reports all five via the existing "unsupported legacy
+  setting" diagnostic instead of silently accepting them, so an old config
+  file gets a clear signal. Left the v1 legacy-config *read* schema
+  (`v1/config/config.ts`) accepting them so `opencode migrate` doesn't choke
+  on an old file — `migrate.ts` just no longer carries them into v2 output.
+  Regenerated `packages/protocol/openapi.json` and `packages/client`'s
+  generated types via `bun run generate`, closing the codegen-drift gap
+  noted below.
+
 **Left in place (not wired to any live behavior, low-value/high-risk to touch this pass):**
 
-- `share`/`autoshare` and `autoupdate` config schema fields (`packages/schema`,
-  `packages/core/src/v1/config`) — dormant, nothing reads them to gate
-  behavior now. Removing them means schema+protocol+openapi+client codegen
-  churn for zero functional change, and this environment can't run the
-  generator to verify it (see Validation).
 - ~~The two `unavailable("Sharing")`/`unavailable("Unsharing")` TUI command
   stubs~~ — removed, along with their default keybinds (`session.share`/
   `session.unshare` in `packages/tui/src/config/keybind.ts` and their v1
@@ -179,35 +238,67 @@ telemetry call sites):
   for one dead cross-link is out of proportion to this cleanup; and the
   historical DB migration `20260127222353_familiar_lady_ursula.ts` that
   created a `session_share` table — migrations are immutable once applied,
-  never edit or delete a past one. `packages/client/src/promise/generated/types.ts`
-  still lists `"session.share"` — it's generated output; needs
-  `bun run generate` from `packages/client` to resync, not a hand edit.
-- `packages/desktop/src/main/updater/*` — the Electron app's own update
-  checker. It's gated by `UPDATER_ENABLED = app.isPackaged && CHANNEL !== "dev"`,
-  and nothing in our local build flow sets `OPENCODE_CHANNEL` to `beta`/`prod`
-  anymore (that only ever happened in the release CI we deleted), so it's
-  already inert by construction. Not excised — Electron IPC plumbing across
-  main/renderer/shared, higher risk to touch without a way to verify the
-  build here.
+  never edit or delete a past one.
+- ~~`packages/desktop/src/main/updater/*`, gated inert~~ — removed once
+  `bun install` started working (see below): it turned out to be threaded
+  through ~30 files, not the small module it first looked like — the
+  `electron-updater`-based main-process service, an IPC RPC group and
+  event, a persistent store, a native-OS "Check for Updates" menu item
+  (`app.checkForUpdates` in `packages/app/src/shell/commands/desktop-menu.ts`,
+  duplicated as its own literal schema in
+  `packages/desktop/src/shared/ipc-rpc/menu.ts` — tsc only caught this
+  second copy after a stale incremental-build cache was cleared), a
+  Settings-page "Updates" section (release-notes toggle + check-for-updates
+  button), an "install update" button/version pill on the crash error page,
+  and an update-available pill in the titlebar. Also removed in the same
+  pass: `packages/app/src/shell/updates/highlights.tsx` — a *separate*
+  external-connection feature found along the way, fetching
+  `https://opencode.ai/changelog.json` on every version change to show a
+  "what's new" dialog, wired into every platform (not desktop-only) via
+  `HighlightsProvider` in `app.tsx`.
 
-## Candidates identified but out of scope for this pass
+## Phase 3: cleanup once `bun install` actually worked
 
-Found while surveying, not yet acted on — flagging for a future pass rather
-than deleting unilaterally, since they're closer to "how we publish the kept
-client surfaces" than pure cloud-SaaS infra:
-
-- Release/publish tooling (`script/publish.ts`, `script/release/`,
-  `script/reserve-package-names.ts`, `.github/workflows/publish*.yml`,
-  `.github/workflows/release-github-action.yml`) — public npm/VS Code
-  Marketplace/GitHub Release publishing.
-- In-core cloud features: hosted auth (`opencode auth`), session
-  **sharing**, and any sync/telemetry code living inside `core`/`cli`/
-  `server` themselves (as opposed to whole packages). This is code surgery
-  inside packages we're keeping, not a package deletion, and needs its own
-  pass.
-- `.changeset/` — AGENTS.md says changesets aren't used here; one stray file
-  exists. Small, unrelated to cloud infra, cheap to clean up separately.
-- 18 translated `README.*.md` files — bloat, not cloud-related.
+- **`.changeset/`** — removed the one stray file (`directory-page-heading.md`).
+  AGENTS.md already says this repo doesn't use changesets; no config, no
+  other files.
+- **README consolidation** — deleted all 21 translated `README.*.md` files
+  and rewrote `README.md` itself, which turned out to need more than just
+  dropping the language switcher: its badges pointed at the npm package and
+  the `publish.yml` build-status check (both gone), "Installation" was
+  entirely `curl | bash` / npm / brew / scoop / choco / pacman / AUR / nix
+  instructions for a package we no longer publish anywhere, "Desktop App"
+  linked to a GitHub releases page that no longer gets releases, and the
+  bottom of the file had a trademark-disclaimer section and a Discord/X
+  community-links line — all OSS-project-marketing content that doesn't fit
+  a private single-user fork. Replaced with local build/run instructions
+  and a pointer to this file.
+- **Vendoring incident, caught and fixed**: adding `ghostty-web` as a
+  workspace member (see "Getting `bun install` to actually work" above)
+  meant turbo's generic `build` task now applied to it too. Its own `build`
+  script does `rm -rf dist` then rebuilds via Zig — which this sandbox
+  doesn't have — and got pulled into the dependency graph automatically by
+  any `test`/`build` task that transitively depends on `packages/app`
+  (`dependsOn: ["^build"]`). First run deleted the vendored copy's
+  committed `dist/`+`ghostty-vt.wasm` (git-tracked despite its own
+  `.gitignore` — force-added upstream) and failed before rebuilding them,
+  and `bun run generate`'s formatting pass separately reformatted several
+  of its `lib/*.ts` files with our root prettier config instead of its own.
+  Fixed by: `git checkout` inside the submodule to restore both; renaming
+  its `build` npm script to `build-from-source` so turbo's generic task no
+  longer discovers and auto-runs it (the convenience script
+  `bun run build:ghostty-web` still calls it explicitly); adding `vendor/`
+  to root `.prettierignore`. Re-ran `bun turbo test` clean afterward.
+- **A real regression from the Phase 2 "no shipping" pass, caught by this
+  phase's tests**: `packages/desktop/src/main/service/desktop-cli.ts`
+  imports the root `install` script as raw text (`?raw`) and pipes it to
+  `bash -s -- --binary <path>` for its "Install CLI" feature — using the
+  script's local `--binary`-driven install-into-`~/.opencode/bin` mode, not
+  its default `curl \| bash` network-download mode. Deleting `install`
+  during the shipping-pipeline pass broke this entirely local, legitimate
+  feature (it only ever runs with `--binary` here — nothing left in the
+  kept codebase invokes the network-download path). Restored the file from
+  git history.
 - Root `dependencies`/`devDependencies` still likely carry other packages
   that were only ever used by a now-deleted package (e.g. Sentry, mail,
   billing, or drizzle-related catalog entries) — a full unused-dependency

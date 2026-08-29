@@ -1,6 +1,5 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/unstable/rpc"
-import { UpdaterStateSchema } from "./updater"
 import { WslServersEventSchema } from "./wsl"
 
 export class DeepLinksOpened extends Schema.TaggedClass<DeepLinksOpened>()("DeepLinksOpened", {
@@ -9,10 +8,6 @@ export class DeepLinksOpened extends Schema.TaggedClass<DeepLinksOpened>()("Deep
 
 export class MenuCommandTriggered extends Schema.TaggedClass<MenuCommandTriggered>()("MenuCommandTriggered", {
   id: Schema.String,
-}) {}
-
-export class UpdaterStateChanged extends Schema.TaggedClass<UpdaterStateChanged>()("UpdaterStateChanged", {
-  state: UpdaterStateSchema,
 }) {}
 
 export class WslServersChanged extends Schema.TaggedClass<WslServersChanged>()("WslServersChanged", {
@@ -34,7 +29,6 @@ export class WindowZoomChanged extends Schema.TaggedClass<WindowZoomChanged>()("
 export const DesktopEvent = Schema.Union([
   DeepLinksOpened,
   MenuCommandTriggered,
-  UpdaterStateChanged,
   WslServersChanged,
   WindowFullscreenChanged,
   WindowPinchZoomChanged,

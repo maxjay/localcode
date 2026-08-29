@@ -14,7 +14,6 @@ import {
   useTabs,
   useWslServers,
   type LayoutRoute,
-  type UpdaterPlatform,
 } from "@opencode-ai/app/desktop"
 import { useTheme } from "@opencode-ai/ui/theme/context"
 import type { BaseRouterProps } from "@solidjs/router"
@@ -33,7 +32,7 @@ import { availableStartupServer, readyWslConnections } from "./wsl/connections"
 
 const MigrationStatus = lazy(() => import("./migration-status").then((module) => ({ default: module.MigrationStatus })))
 
-export function DesktopApp(props: { api: ElectronAPI; updater: UpdaterPlatform; version: string }) {
+export function DesktopApp(props: { api: ElectronAPI; version: string }) {
   const windowState = { id: props.api.getWindowID(), version: props.version }
   const url = new URL(getLastActiveUrl(windowState.id), "http://localhost")
   const route = currentRoute(url.pathname, url.search)
@@ -46,7 +45,6 @@ export function DesktopApp(props: { api: ElectronAPI; updater: UpdaterPlatform; 
     <>
       <DesktopWindow
         api={props.api}
-        updater={props.updater}
         windowState={windowState}
         onReady={() => setStartup("ready", true)}
         onRoute={(route) => setStartup("route", route)}
@@ -69,12 +67,11 @@ export function DesktopApp(props: { api: ElectronAPI; updater: UpdaterPlatform; 
 
 function DesktopWindow(props: {
   api: ElectronAPI
-  updater: UpdaterPlatform
   windowState: DesktopWindowState
   onReady: () => void
   onRoute: (route: LayoutRoute) => void
 }) {
-  const platform = createDesktopPlatform(props.api, props.windowState, props.updater)
+  const platform = createDesktopPlatform(props.api, props.windowState)
   const [sidecar, { mutate: setSidecar }] = createResource(() => props.api.awaitInitialization())
   const [defaultServer] = createResource(() => platform.getDefaultServer?.())
   const [locale] = createResource(() => preloadStoredLocale(platform))

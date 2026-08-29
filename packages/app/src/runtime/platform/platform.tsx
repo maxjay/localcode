@@ -4,7 +4,6 @@ import type { Accessor } from "solid-js"
 import type { DesktopMenuAction } from "@/shell/commands/desktop-menu"
 import { ServerConnection } from "@/runtime/server/registry"
 import type { WslServersPlatform } from "@/servers/wsl/types"
-import type { UpdaterPlatform } from "@/shell/updates/types"
 import type { DraftStore } from "@/runtime/persistence/drafts"
 
 type PickerPaths = string | string[] | null
@@ -67,9 +66,6 @@ type PlatformBase = {
 
   /** Prompt drafts, history, and their blobs. */
   draftStore?: DraftStore
-
-  /** Application-global desktop updater */
-  updater?: UpdaterPlatform
 
   /** Fetch override */
   fetch?: typeof fetch
