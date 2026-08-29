@@ -150,6 +150,15 @@ sandbox — `@opencode-ai/server`'s 3 OAuth-port tests and `@opencode-ai/core`'s
 2 `flock`/`effect-flock` tests, both above — nothing new and nothing related
 to `ghostty-web` or `mime-types`.
 
+`bun turbo build` was also run for the first time end-to-end (not previously
+covered by this doc's validation) — found and fixed the `share.mdx` sidebar
+leftover above; every other package builds clean, **except**
+`@opencode-ai/cli#build`, which is gated by `packages/script`'s own
+`packageManager` version check (requires `bun@^1.3.14`) and this sandbox
+ships `bun@1.3.11` with `bun upgrade` disabled (fails identically outside
+the repo too, no network path to fetch a newer binary) — a sandbox-tooling
+limitation, not a code issue, and not touched.
+
 ## Phase 2: no shipping, no in-core cloud features
 
 Everything is now built locally, not published anywhere, and there is no
@@ -207,6 +216,11 @@ telemetry call sites):
   describing a hosted feature that doesn't exist here. Low-risk cleanup:
   remove the dead stub commands and the misleading docs; leave the harmless
   dormant config field (generic config plumbing, not worth the schema churn).
+  **Correction (`bun turbo build` pass):** removing `share.mdx` left a
+  dangling `"share"` slug in `packages/web/astro.config.mjs`'s Starlight
+  sidebar `items`, which only surfaces as an Astro build failure (`bun turbo
+  typecheck`/`test` don't touch it). Removed the stale entry; `@opencode-ai/web#build`
+  passes clean now.
 - **Telemetry is real, now removed**: Sentry crash reporting was wired into
   `packages/app` (`entry.tsx` init, `app.tsx`'s error-boundary
   `captureException`, `shell/errors/error.tsx`'s manual "Report" button,
