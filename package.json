@@ -22,13 +22,17 @@
     "typecheck:profile": "bun script/profile-typecheck.ts",
     "typecheck:profile:packages": "bun script/profile-typecheck-packages.ts",
     "upgrade-opentui": "bun run script/upgrade-opentui.ts",
+    "build:ghostty-web": "bun run --cwd vendor/ghostty-web build",
     "postinstall": "bun run --cwd packages/core fix-node-pty",
     "prepare": "husky",
     "random": "echo 'Random script'",
     "test": "echo 'do not run tests from root' && exit 1"
   },
   "workspaces": {
-    "packages": ["packages/*"],
+    "packages": [
+      "packages/*",
+      "vendor/ghostty-web"
+    ],
     "catalog": {
       "@effect/opentelemetry": "4.0.0-rc.112",
       "@effect/platform-node": "4.0.0-rc.112",

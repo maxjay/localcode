@@ -81,7 +81,7 @@
     "@tanstack/solid-virtual": "catalog:",
     "effect": "catalog:",
     "fuzzysort": "catalog:",
-    "ghostty-web": "github:anomalyco/ghostty-web#83c0a07b8628b748aed073b232cb4b52a6ca11c1",
+    "ghostty-web": "workspace:*",
     "luxon": "catalog:",
     "remeda": "catalog:",
     "solid-js": "catalog:",
