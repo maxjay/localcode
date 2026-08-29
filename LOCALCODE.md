@@ -299,12 +299,24 @@ telemetry call sites):
   feature (it only ever runs with `--binary` here — nothing left in the
   kept codebase invokes the network-download path). Restored the file from
   git history.
-- Root `dependencies`/`devDependencies` still likely carry other packages
-  that were only ever used by a now-deleted package (e.g. Sentry, mail,
-  billing, or drizzle-related catalog entries) — a full unused-dependency
-  audit across the whole catalog wasn't done this pass; only entries
-  provably unreferenced anywhere in the tree were removed
-  (`@aws-sdk/client-s3`, `heap-snapshot-toolkit`, `sst`).
+- **Dependency audit, second pass**: checked every root catalog/dependencies/
+  devDependencies entry against the whole tree (`packages`, `script`, `sdks`,
+  excluding `vendor/`), not just the ones that looked SaaS-flavored.
+  Confirmed dead and removed: `@octokit/rest`, `@hono/standard-validator`,
+  `@hono/zod-validator`, `hono-openapi` (Hono middleware/OpenAPI tooling
+  `packages/server` never imports directly), `ulid`, `@corvu/drawer`,
+  `@openauthjs/openauth`, `@solidjs/start` (a SolidStart meta-framework
+  used only by the deleted `console`), `@actions/artifact` (GitHub Actions
+  artifact API, used only by the deleted release CI), `@types/react`,
+  `@types/react-dom`, `@types/mime-types`. Checked and kept as genuinely
+  used: `drizzle-orm`/`drizzle-kit`/`@cloudflare/workers-types` (all live
+  in `packages/core`'s own local SQLite layer and `packages/server`/
+  `packages/desktop` — not console/stats leftovers as their names might
+  suggest). `bun install` + `bun run typecheck` (all 23 packages) both
+  clean after removal. A handful of narrower entries (a specific
+  `@ai-sdk/*` provider package unused if you never configure that
+  provider, etc.) weren't individually checked — this pass covered the
+  ones a whole SaaS package's removal could plausibly have orphaned.
 - `packages/cli/src/config/schema.ts` `SchemaURL` (`https://opencode.ai/v2/cli.json`)
   — config files still get a `$schema` pointing at an externally-hosted
   schema (previously generated into `packages/www/public/cli.json`, now a
