@@ -34,10 +34,13 @@ describe("checkServerHealth", () => {
     const fetch = (async (input: RequestInfo | URL) => {
       const url = input instanceof URL ? input : new URL(input instanceof Request ? input.url : input)
       requests.push(url.pathname)
-      return new Response(JSON.stringify(url.pathname === "/global/health" ? { version: "1.18.15" } : { healthy: true }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })
+      return new Response(
+        JSON.stringify(url.pathname === "/global/health" ? { version: "1.18.15" } : { healthy: true }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      )
     }) as unknown as typeof globalThis.fetch
 
     const result = await checkServerHealth(server, fetch)

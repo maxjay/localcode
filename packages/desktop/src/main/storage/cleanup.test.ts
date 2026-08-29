@@ -61,8 +61,7 @@ describe("store cleanup", () => {
           "opencode.workspace.empty.dat.json",
         ])
       }),
-    ),
-  )
+    ))
 
   test("removes stale drafts by age without removing non-empty workspace stores", () =>
     run(
@@ -94,8 +93,7 @@ describe("store cleanup", () => {
           "opencode.workspace.recent.dat",
         ])
       }),
-    ),
-  )
+    ))
 
   test("caps scoped stores by recency", () =>
     run(
@@ -121,8 +119,7 @@ describe("store cleanup", () => {
         expect(result.deleted.sort()).toEqual(["opencode.draft.100.dat", "opencode.draft.101.dat"])
         expect(remaining).toHaveLength(100)
       }),
-    ),
-  )
+    ))
 
   test("removes a scoped store immediately when it becomes empty", () =>
     run(
@@ -136,6 +133,5 @@ describe("store cleanup", () => {
         expect(yield* deleteStoreFileIfEmpty(root, "opencode.global.dat")).toBe(false)
         expect(yield* fs.readDirectory(root)).toEqual(["opencode.global.dat"])
       }),
-    ),
-  )
+    ))
 })

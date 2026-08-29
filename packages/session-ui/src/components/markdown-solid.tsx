@@ -67,7 +67,9 @@ function parseNode(node: Node, key: string, words: boolean, animate: boolean): M
       type: "element",
       tag: node.tagName.toLowerCase(),
       attributes: Object.fromEntries(Array.from(node.attributes).map((attribute) => [attribute.name, attribute.value])),
-      children: Array.from(node.childNodes).flatMap((child, index) => parseNode(child, `${key}.${index}`, words, animate)),
+      children: Array.from(node.childNodes).flatMap((child, index) =>
+        parseNode(child, `${key}.${index}`, words, animate),
+      ),
     },
   ]
 }

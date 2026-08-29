@@ -40,7 +40,7 @@ test("formats server and TUI plugins in sections without builtins", () => {
 })
 
 test("includes builtins when requested", () => {
-  expect(
-    format([{ id: "opencode.agent", source: { type: "builtin" }, status: "active", tui: false }], [], true),
-  ).toBe(["Server", "opencode.agent (active)"].join(EOL))
+  expect(format([{ id: "opencode.agent", source: { type: "builtin" }, status: "active", tui: false }], [], true)).toBe(
+    ["Server", "opencode.agent (active)"].join(EOL),
+  )
 })

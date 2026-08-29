@@ -54,7 +54,9 @@ export function SessionIdentityHeader(props: { sessionID: string; session?: Sess
   const parentTitle = createMemo(() => {
     const id = parentID()
     const current = tab()
-    return sessionTitle(parent()?.title ?? (current?.type === "session" && current.sessionId === id ? info()?.title : undefined))
+    return sessionTitle(
+      parent()?.title ?? (current?.type === "session" && current.sessionId === id ? info()?.title : undefined),
+    )
   })
   const directory = createMemo(() => props.session?.location.directory ?? info()?.directory)
   const title = createMemo(() => sessionTitle(props.session?.title ?? (parentID() ? undefined : info()?.title)))
