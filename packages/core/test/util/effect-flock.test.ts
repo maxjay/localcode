@@ -291,6 +291,8 @@ describe("util.effect-flock", () => {
     "fails on unwritable lock roots",
     Effect.gen(function* () {
       if (process.platform === "win32") return
+      // Permission bits don't block root, so chmod-based denial can't be simulated here.
+      if (process.getuid?.() === 0) return
       const flock = yield* EffectFlock.Service
       const tmp = (yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("eflock-test-")))).path
       const dir = path.join(tmp, "locks")
