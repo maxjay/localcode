@@ -35,7 +35,7 @@ level.
 | 6 | `packages/stats` (server/app/core), root `STATS.md` + `script/stats.ts` | Hosted model-usage telemetry + leaderboard, plus the PostHog download-stats cron script | ☑ |
 | 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☑ |
 | 8 | `packages/containers` | Dockerfiles for CI release builds | ☑ |
-| 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☐ |
+| 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☑ |
 | 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☐ |
 | 11 | `github/` | The `opencode` GitHub Action wrapper (cloud CI integration) | ☐ |
 | 12 | Root config cleanup | `package.json` workspaces/scripts, `turbo.json` task entries, dangling `.github/workflows/*` | ☐ |
