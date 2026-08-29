@@ -43,6 +43,25 @@ level.
 Root-level docs describing a deleted service (e.g. `STATS.md`) are removed
 alongside that domain.
 
+## Validation
+
+After each domain: `package.json`/`turbo.json` re-parsed as JSON, and a
+repo-wide grep for the removed package's name/import specifier/workspace
+path to confirm no dangling reference survived (this caught the two real
+regressions found so far — a broken `script/generate.ts` step and the
+README banner logos pointing into the deleted `packages/console` — both
+fixed in the commits for their domains).
+
+`bun install` was run once after all domains above were removed. It
+resolved the workspace graph (427 packages) using the edited
+`package.json`/`turbo.json` without error, then failed on an unrelated,
+pre-existing dependency: `ghostty-web` (a private GitHub-tarball dependency
+of `packages/app`, untouched by this work) returned `403` from the GitHub
+API — a sandbox network/credentials limitation, not something introduced
+by this reduction. A full `bun install` + `bun run typecheck` should be
+re-run in an environment with GitHub access to that tarball to fully close
+this out.
+
 ## Candidates identified but out of scope for this pass
 
 Found while surveying, not yet acted on — flagging for a future pass rather
