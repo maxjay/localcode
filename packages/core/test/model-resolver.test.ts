@@ -71,152 +71,6 @@ function withConfigEnv<A, E, R>(env: Record<string, string>, effect: () => Effec
 }
 
 describe("ModelResolver", () => {
-  it.effect("constructs native Azure requests with deployment IDs and projected resource URLs", () =>
-    Effect.gen(function* () {
-      const responses = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/azure"), {
-          providerID: Provider.ID.azure,
-          modelID: "responses-deployment",
-          settings: { resourceName: "modern-resource", apiVersion: "2025-01-01-preview" },
-        }),
-        Credential.Key.make({ type: "key", key: "secret" }),
-      )
-      const chat = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/azure"), {
-          providerID: Provider.ID.azure,
-          modelID: "chat-deployment",
-          settings: { resourceName: "modern-resource", useCompletionUrls: true },
-        }),
-      )
-      const deployment = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/azure"), {
-          providerID: Provider.ID.azure,
-          modelID: "legacy-url-deployment",
-          settings: {
-            resourceName: "modern-resource",
-            apiVersion: "2025-01-01-preview",
-            useDeploymentBasedUrls: true,
-          },
-        }),
-      )
-      const compatible = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/openai-compatible"), {
-          providerID: Provider.ID.azure,
-          modelID: "legacy-deployment",
-          settings: {
-            resourceName: "legacy-resource",
-            baseURL: "https://legacy-resource.cognitiveservices.azure.com/openai",
-          },
-        }),
-      )
-
-      expect(responses).toMatchObject({ id: "responses-deployment", provider: "azure" })
-      expect(responses.route).toMatchObject({
-        id: "azure-openai-responses",
-        endpoint: {
-          baseURL: "https://modern-resource.openai.azure.com/openai/v1",
-          query: { "api-version": "2025-01-01-preview" },
-        },
-      })
-      expect(chat).toMatchObject({ id: "chat-deployment", provider: "azure" })
-      expect(chat.route.id).toBe("azure-openai-chat")
-      expect(deployment).toMatchObject({ id: "legacy-url-deployment", provider: "azure" })
-      expect(deployment.route.endpoint).toMatchObject({
-        baseURL: "https://modern-resource.openai.azure.com/openai/deployments/legacy-url-deployment",
-        query: { "api-version": "2025-01-01-preview" },
-      })
-      expect(compatible).toMatchObject({ id: "legacy-deployment", provider: "azure" })
-      expect(compatible.route.endpoint.baseURL).toBe("https://legacy-resource.cognitiveservices.azure.com/openai")
-    }),
-  )
-
-  it.effect("resolves environment templates before native providers inspect endpoints", () =>
-    withEnv({ AZURE_HOST: "resource.openai.azure.com" }, () =>
-      Effect.gen(function* () {
-        const resolved = yield* ModelResolver.fromCatalogModel(
-          model(Provider.aisdk("@ai-sdk/azure"), {
-            providerID: Provider.ID.azure,
-            settings: { baseURL: "https://${AZURE_HOST}/openai" },
-          }),
-        )
-
-        expect(resolved.route.endpoint).toMatchObject({
-          baseURL: "https://resource.openai.azure.com/openai/v1",
-          query: { "api-version": "v1" },
-        })
-      }),
-    ),
-  )
-
-  it.effect("maps Bedrock Mantle models to native Responses and safeguards to Chat", () =>
-    Effect.gen(function* () {
-      const credential = Credential.Key.make({ type: "key", key: "secret" })
-      const responses = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/amazon-bedrock/mantle"), {
-          modelID: "openai.gpt-oss-120b",
-          settings: { region: "us-east-2" },
-        }),
-        credential,
-      )
-      const chat = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/amazon-bedrock/mantle"), {
-          modelID: "openai.gpt-oss-safeguard-20b",
-          settings: { region: "us-east-2" },
-        }),
-        credential,
-      )
-
-      expect(responses.route).toMatchObject({
-        id: "bedrock-mantle-responses",
-        endpoint: { baseURL: "https://bedrock-mantle.us-east-2.api.aws/v1" },
-      })
-      expect(chat.route).toMatchObject({
-        id: "bedrock-mantle-chat",
-        endpoint: { baseURL: "https://bedrock-mantle.us-east-2.api.aws/v1" },
-      })
-    }),
-  )
-
-  it.effect("resolves Bedrock Mantle catalog endpoints from the configured region", () =>
-    withEnv({ AWS_REGION: undefined }, () =>
-      Effect.gen(function* () {
-        const catalog = model(Provider.aisdk("@ai-sdk/amazon-bedrock/mantle"), {
-          providerID: Provider.ID.amazonBedrock,
-          modelID: "openai.gpt-5.5",
-          settings: {
-            region: "us-west-2",
-            baseURL: "https://bedrock-mantle.${AWS_REGION}.api.aws/openai/v1",
-          },
-        })
-        const resolved = yield* ModelResolver.fromCatalogModel(catalog)
-
-        expect(resolved.route).toMatchObject({
-          id: "bedrock-mantle-responses",
-          endpoint: { baseURL: "https://bedrock-mantle.us-west-2.api.aws/openai/v1" },
-        })
-        expect(catalog.settings?.baseURL).toBe("https://bedrock-mantle.${AWS_REGION}.api.aws/openai/v1")
-      }),
-    ),
-  )
-
-  it.effect("prefers the configured Mantle region over the environment", () =>
-    withEnv({ AWS_REGION: "us-east-1" }, () =>
-      Effect.gen(function* () {
-        const resolved = yield* ModelResolver.fromCatalogModel(
-          model(Provider.aisdk("@ai-sdk/amazon-bedrock/mantle"), {
-            modelID: "openai.gpt-5.5",
-            settings: {
-              region: "us-west-2",
-              baseURL: "https://bedrock-mantle.${AWS_REGION}.api.aws/openai/v1",
-            },
-          }),
-        )
-
-        expect(resolved.route.endpoint.baseURL).toBe("https://bedrock-mantle.us-west-2.api.aws/openai/v1")
-      }),
-    ),
-  )
-
   it.effect("uses the API modelID instead of the catalog ID for native OpenAI routes", () =>
     Effect.gen(function* () {
       const catalog = model(Provider.aisdk("@ai-sdk/openai"), {
@@ -281,7 +135,7 @@ describe("ModelResolver", () => {
   )
 
   it.effect("uses no native API-key auth for an explicitly enabled provider without credentials", () => {
-    const selected = model(Provider.aisdk("@ai-sdk/google"), {
+    const selected = model(Provider.aisdk("@ai-sdk/openai"), {
       providerID: Provider.ID.make("gateway"),
       settings: { baseURL: "https://gateway.example.com/v1" },
       headers: { "cf-access-token": "access-token" },
@@ -357,7 +211,6 @@ describe("ModelResolver", () => {
 
         expect(headers["cf-access-token"]).toBe("access-token")
         expect(headers.authorization).toBeUndefined()
-        expect(headers["x-goog-api-key"]).toBeUndefined()
       }).pipe(Effect.provide(layer)),
     )
   })
@@ -366,15 +219,15 @@ describe("ModelResolver", () => {
     withConfigEnv({}, () =>
       Effect.gen(function* () {
         const resolved = yield* ModelResolver.fromCatalogModel(
-          model(Provider.aisdk("@ai-sdk/google"), {
-            settings: { baseURL: "https://google.example.com/v1" },
+          model(Provider.aisdk("@ai-sdk/openai"), {
+            settings: { baseURL: "https://openai.example.com/v1" },
           }),
         )
         const exit = yield* Effect.exit(
           resolved.route.auth.apply({
             request: LLM.request({ model: resolved, prompt: "Hello" }),
             method: "POST",
-            url: "https://google.example.com/v1",
+            url: "https://openai.example.com/v1",
             body: "{}",
             headers: Headers.empty,
           }),
@@ -831,11 +684,6 @@ describe("ModelResolver", () => {
         expires: Date.now() + 60_000,
       })
       const packages = [
-        ["@opencode-ai/ai/providers/google-vertex", "accessToken"],
-        ["@opencode-ai/ai/providers/google-vertex/gemini", "accessToken"],
-        ["@opencode-ai/ai/providers/google-vertex/chat", "accessToken"],
-        ["@opencode-ai/ai/providers/google-vertex/responses", "accessToken"],
-        ["@opencode-ai/ai/providers/google-vertex/messages", "accessToken"],
         ["@opencode-ai/ai/providers/anthropic", "authToken"],
         ["@opencode-ai/ai/providers/anthropic-compatible", "authToken"],
       ] as const
@@ -880,54 +728,11 @@ describe("ModelResolver", () => {
           { thinking: { type: "adaptive", display: "summarized" }, effort: "high" },
         ],
         [
-          "@ai-sdk/cerebras",
-          "@opencode-ai/ai/providers/cerebras",
-          { reasoningEffort: "high" },
-          { reasoningEffort: "high" },
-        ],
-        [
-          "@ai-sdk/deepinfra",
-          "@opencode-ai/ai/providers/deepinfra",
-          { reasoningEffort: "none" },
-          { reasoningEffort: "none" },
-        ],
-        [
           "@ai-sdk/openai-compatible",
           "@opencode-ai/ai/providers/openai-compatible",
           { reasoningEffort: "high" },
           { reasoningEffort: "high" },
         ],
-        [
-          "@ai-sdk/google",
-          "@opencode-ai/ai/providers/google",
-          { thinkingConfig: { thinkingLevel: "high" } },
-          { thinkingConfig: { thinkingLevel: "high" } },
-        ],
-        [
-          "@ai-sdk/google-vertex",
-          "@opencode-ai/ai/providers/google-vertex",
-          { thinkingConfig: { thinkingLevel: "high" } },
-          { thinkingConfig: { thinkingLevel: "high" } },
-        ],
-        [
-          "@openrouter/ai-sdk-provider",
-          "@opencode-ai/ai/providers/openrouter",
-          { reasoning: { effort: "high" } },
-          { reasoning: { effort: "high" } },
-        ],
-        [
-          "@ai-sdk/groq",
-          "@opencode-ai/ai/providers/groq",
-          { reasoningEffort: "high", parallelToolCalls: false },
-          { reasoningEffort: "high", parallelToolCalls: false },
-        ],
-        [
-          "@ai-sdk/togetherai",
-          "@opencode-ai/ai/providers/togetherai",
-          { reasoningEffort: "high" },
-          { reasoningEffort: "high" },
-        ],
-        ["@ai-sdk/xai", "@opencode-ai/ai/providers/xai", { reasoningEffort: "high" }, { reasoningEffort: "high" }],
       ] as const
 
       yield* Effect.forEach(packages, ([catalogPackage, nativePackage, sourceOptions, providerOptions]) =>
@@ -967,24 +772,8 @@ describe("ModelResolver", () => {
     Effect.gen(function* () {
       const packages = [
         ["@ai-sdk/anthropic", "@opencode-ai/ai/providers/anthropic", "api-model"],
-        ["@ai-sdk/amazon-bedrock", "@opencode-ai/ai/providers/amazon-bedrock", "api-model"],
-        [
-          "@ai-sdk/amazon-bedrock/mantle",
-          "@opencode-ai/ai/providers/amazon-bedrock/mantle/responses",
-          "openai.gpt-oss-120b",
-        ],
-        ["@ai-sdk/azure", "@opencode-ai/ai/providers/azure/responses", "api-model"],
-        ["@ai-sdk/cerebras", "@opencode-ai/ai/providers/cerebras", "api-model"],
-        ["@ai-sdk/deepinfra", "@opencode-ai/ai/providers/deepinfra", "api-model"],
-        ["@ai-sdk/google", "@opencode-ai/ai/providers/google", "api-model"],
-        ["@ai-sdk/google-vertex", "@opencode-ai/ai/providers/google-vertex", "api-model"],
-        ["@ai-sdk/google-vertex/anthropic", "@opencode-ai/ai/providers/google-vertex/messages", "claude-sonnet-4-6"],
-        ["@ai-sdk/groq", "@opencode-ai/ai/providers/groq", "api-model"],
         ["@ai-sdk/openai", "@opencode-ai/ai/providers/openai", "api-model"],
         ["@ai-sdk/openai-compatible", "@opencode-ai/ai/providers/openai-compatible", "api-model"],
-        ["@openrouter/ai-sdk-provider", "@opencode-ai/ai/providers/openrouter", "api-model"],
-        ["@ai-sdk/togetherai", "@opencode-ai/ai/providers/togetherai", "api-model"],
-        ["@ai-sdk/xai", "@opencode-ai/ai/providers/xai", "api-model"],
       ] as const
 
       yield* Effect.forEach(packages, ([catalogPackage, nativePackage, modelID]) =>
@@ -1005,160 +794,6 @@ describe("ModelResolver", () => {
           },
         ),
       )
-    }),
-  )
-
-  it.effect("routes Vertex Anthropic catalog models through native Messages", () =>
-    Effect.gen(function* () {
-      const native = yield* ModelResolver.fromCatalogModel(model(Provider.aisdk("@ai-sdk/openai")))
-      const credential = Credential.OAuth.make({
-        type: "oauth",
-        methodID: Integration.MethodID.make("device"),
-        access: "vertex-token",
-        refresh: "refresh",
-        expires: Date.now() + 60_000,
-      })
-
-      const resolved = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/google-vertex/anthropic"), {
-          modelID: "claude-sonnet-4-6",
-          settings: {
-            location: "eu",
-            project: "vertex-project",
-            thinking: { type: "adaptive", display: "summarized" },
-            effort: "high",
-          },
-        }),
-        credential,
-        {
-          loadPackage: (specifier) => {
-            expect(specifier).toBe("@opencode-ai/ai/providers/google-vertex/messages")
-            return Effect.succeed({
-              model: (modelID, settings) => {
-                expect(modelID).toBe("claude-sonnet-4-6")
-                expect(settings).toMatchObject({
-                  accessToken: "vertex-token",
-                  location: "eu",
-                  project: "vertex-project",
-                  providerOptions: {
-                    thinking: { type: "adaptive", display: "summarized" },
-                    effort: "high",
-                  },
-                })
-                return LanguageModel.make({ id: modelID, provider: "native-provider", route: native.route })
-              },
-            })
-          },
-          loadAISDK: () => Effect.die("AI SDK loader should not be called"),
-        },
-      )
-
-      expect(resolved).toMatchObject({ id: "claude-sonnet-4-6", provider: "test-provider" })
-    }),
-  )
-
-  it.effect("merges mapped OpenRouter headers and body with catalog overlays", () =>
-    ModelResolver.fromCatalogModel(
-      model(Provider.aisdk("@openrouter/ai-sdk-provider"), {
-        settings: {
-          appName: "OpenCode",
-          appUrl: "https://opencode.ai",
-          extraBody: { transforms: ["middle-out"], provider: { sort: "price" } },
-        },
-        headers: { "X-OpenRouter-Title": "Custom" },
-        body: { provider: { only: ["anthropic"] } },
-      }),
-      undefined,
-      {
-        loadPackage: () =>
-          Effect.succeed({
-            model: (modelID, settings) => {
-              expect(settings.headers).toEqual({
-                "HTTP-Referer": "https://opencode.ai",
-                "X-OpenRouter-Title": "Custom",
-              })
-              expect(settings.body).toEqual({
-                transforms: ["middle-out"],
-                provider: { sort: "price", only: ["anthropic"] },
-              })
-              return LanguageModel.make({ id: modelID, provider: "openrouter", route: OpenAIChat.route })
-            },
-          }),
-      },
-    ),
-  )
-
-  it.effect("loads supported AISDK catalog packages as native routes", () =>
-    Effect.gen(function* () {
-      const google = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/google"), { settings: { thinkingConfig: { thinkingBudget: 1_024 } } }),
-      )
-      const openrouter = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@openrouter/ai-sdk-provider"), {
-          settings: { reasoning: { effort: "high" } },
-        }),
-      )
-      const cerebras = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/cerebras"), { settings: { reasoningEffort: "high" } }),
-      )
-      const deepinfra = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/deepinfra"), {
-          settings: { baseURL: "https://deepinfra.example/provider-root", reasoningEffort: "none" },
-        }),
-      )
-      const togetherai = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/togetherai"), { settings: { reasoningEffort: "high" } }),
-      )
-      const groq = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/groq"), {
-          settings: { reasoningEffort: "high", parallelToolCalls: false },
-        }),
-      )
-      const xai = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/xai"), { settings: { reasoningEffort: "high" } }),
-      )
-      const bedrock = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/amazon-bedrock"), {
-          settings: { region: "us-east-1", topP: 0.8, serviceTier: "priority" },
-          body: {},
-        }),
-      )
-      const mantle = yield* ModelResolver.fromCatalogModel(
-        model(Provider.aisdk("@ai-sdk/amazon-bedrock/mantle"), {
-          modelID: "openai.gpt-oss-120b",
-          settings: { region: "us-east-1", topP: 0.6 },
-        }),
-      )
-
-      expect(google.route.id).toBe("gemini")
-      expect(google.route.defaults.providerOptions).toEqual({ thinkingConfig: { thinkingBudget: 1_024 } })
-      expect(openrouter.route.id).toBe("openrouter")
-      expect(openrouter.route.defaults.providerOptions).toEqual({ reasoning: { effort: "high" } })
-      expect(cerebras.route.id).toBe("cerebras-chat")
-      expect(cerebras.route.defaults.providerOptions).toEqual({ reasoningEffort: "high" })
-      expect(String(cerebras.provider)).toBe("test-provider")
-      expect(deepinfra.route.id).toBe("deepinfra-chat")
-      expect(deepinfra.route.endpoint.baseURL).toBe("https://deepinfra.example/provider-root/openai")
-      expect(deepinfra.route.defaults.providerOptions).toEqual({ reasoningEffort: "none" })
-      expect(String(deepinfra.provider)).toBe("test-provider")
-      expect(togetherai.route.id).toBe("togetherai-chat")
-      expect(togetherai.route.defaults.providerOptions).toEqual({ reasoningEffort: "high" })
-      expect(String(togetherai.provider)).toBe("test-provider")
-      expect(groq.route.id).toBe("groq-chat")
-      expect(groq.route.protocol).toBe("groq-chat")
-      expect(groq.route.defaults.providerOptions).toEqual({ reasoningEffort: "high", parallelToolCalls: false })
-      expect(String(groq.provider)).toBe("test-provider")
-      expect(xai.route.id).toBe("openai-responses")
-      expect(xai.route.defaults.providerOptions).toEqual({
-        reasoningEffort: "high",
-        store: false,
-        include: ["reasoning.encrypted_content"],
-      })
-      expect(bedrock.route.id).toBe("bedrock-converse")
-      expect(bedrock.route.defaults.generation).toEqual({ topP: 0.8 })
-      expect(bedrock.route.defaults.http?.body).toEqual({ serviceTier: { type: "priority" } })
-      expect(mantle.route.id).toBe("bedrock-mantle-responses")
-      expect(mantle.route.defaults.generation).toEqual({ topP: 0.6 })
     }),
   )
 
@@ -1248,7 +883,7 @@ describe("ModelResolver", () => {
     withEnv({ REQUIRED_HOST: undefined }, () =>
       Effect.gen(function* () {
         const failure = yield* ModelResolver.fromCatalogModel(
-          model(Provider.aisdk("@ai-sdk/google"), {
+          model(Provider.aisdk("@ai-sdk/openai"), {
             settings: { baseURL: "https://${REQUIRED_HOST}/v1" },
           }),
           undefined,

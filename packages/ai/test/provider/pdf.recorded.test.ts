@@ -1,10 +1,8 @@
 import { describe, expect } from "bun:test"
-import { Effect, Schema, Stream } from "effect"
+import { Effect } from "effect"
 import { LLM, LLMResponse, Message, ToolDefinition, type LanguageModel } from "../../src/index.js"
-import { AmazonBedrock, Anthropic, Google, OpenAI, XAI } from "../../src/providers.js"
+import { Anthropic, OpenAI } from "../../src/providers.js"
 import { LLMClient } from "../../src/route.js"
-import { Tool } from "../../src/tool.js"
-import { runTools } from "../lib/tool-runtime.js"
 import { recordedTests } from "../recorded-test.js"
 
 const CODE = "ORCHID-7391"
@@ -13,12 +11,6 @@ const PDF =
 
 const openai = OpenAI.configure({ apiKey: process.env.OPENAI_API_KEY ?? "fixture" })
 const anthropic = Anthropic.configure({ apiKey: process.env.ANTHROPIC_API_KEY ?? "fixture" })
-const google = Google.configure({ apiKey: process.env.GOOGLE_API_KEY ?? "fixture" })
-const xai = XAI.configure({ apiKey: process.env.XAI_API_KEY ?? "fixture" })
-const bedrock = AmazonBedrock.configure({
-  apiKey: process.env.AWS_BEDROCK_API_KEY ?? "fixture",
-  region: process.env.AWS_REGION ?? "us-east-1",
-})
 
 const targets: ReadonlyArray<{
   readonly id: string
@@ -50,36 +42,6 @@ const targets: ReadonlyArray<{
     maxTokens: 40,
     model: anthropic.model("claude-haiku-4-5-20251001"),
   },
-  {
-    id: "gemini",
-    name: "Gemini 3.5 Flash",
-    provider: "google",
-    protocol: "gemini",
-    requires: "GOOGLE_API_KEY",
-    filename: "verification.pdf",
-    maxTokens: 256,
-    model: google.model("gemini-3.5-flash"),
-  },
-  {
-    id: "xai",
-    name: "xAI Grok 4.5",
-    provider: "xai",
-    protocol: "xai-responses",
-    requires: "XAI_API_KEY",
-    filename: "verification.pdf",
-    maxTokens: 40,
-    model: xai.responses("grok-4.5"),
-  },
-  {
-    id: "bedrock",
-    name: "Bedrock Claude Haiku 4.5",
-    provider: "amazon-bedrock",
-    protocol: "bedrock-converse",
-    requires: "AWS_BEDROCK_API_KEY",
-    filename: "verification",
-    maxTokens: 40,
-    model: bedrock.model("us.anthropic.claude-haiku-4-5-20251001-v1:0"),
-  },
 ]
 
 const recorded = recordedTests({ prefix: "pdf", tags: ["pdf"] })
@@ -88,21 +50,6 @@ const readPdf = ToolDefinition.make({
   name: "read_pdf",
   description: "Read the attached PDF.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
-})
-const readPdfRuntime = Tool.make({
-  description: readPdf.description,
-  parameters: Schema.Struct({ path: Schema.String }),
-  success: Schema.String,
-  execute: () => Effect.succeed("PDF read successfully"),
-  toModelOutput: () => [
-    { type: "text", text: "PDF read successfully" },
-    {
-      type: "file",
-      uri: `data:application/pdf;base64,${PDF}`,
-      mime: "application/pdf",
-      name: "verification.pdf",
-    },
-  ],
 })
 
 const expectCode = (response: LLMResponse) => {
@@ -151,26 +98,6 @@ describe("PDF recorded", () => {
         tags: ["tool", "tool-result"],
       },
       Effect.gen(function* () {
-        if (target.id === "gemini") {
-          const events = Array.from(
-            yield* runTools({
-              request: LLM.request({
-                id: "recorded_pdf_gemini_tool_result",
-                model: target.model,
-                system:
-                  "Call read_pdf exactly once with path verification.pdf, then reply only with the verification code from its PDF.",
-                prompt: "Use read_pdf with path verification.pdf and return the verification code.",
-                cache: "none",
-                generation: { maxTokens: target.maxTokens, temperature: 0 },
-              }),
-              tools: { read_pdf: readPdfRuntime },
-            }).pipe(Stream.runCollect),
-          )
-          expect(events.at(-1)).toMatchObject({ type: "finish", reason: { normalized: "stop" } })
-          expect(LLMResponse.text({ events }).toUpperCase()).toContain(CODE)
-          return
-        }
-
         expectCode(
           yield* LLMClient.generate(
             LLM.request({

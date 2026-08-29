@@ -5,15 +5,11 @@ import { Provider } from "@opencode-ai/core/provider"
 describe("Provider", () => {
   test("loads bundled native provider entrypoints", async () => {
     const packages = [
-      "@opencode-ai/ai/providers/cerebras",
-      "@opencode-ai/ai/providers/deepinfra",
-      "@opencode-ai/ai/providers/google-vertex",
-      "@opencode-ai/ai/providers/google-vertex/gemini",
-      "@opencode-ai/ai/providers/google-vertex/chat",
-      "@opencode-ai/ai/providers/google-vertex/responses",
-      "@opencode-ai/ai/providers/google-vertex/messages",
-      "@opencode-ai/ai/providers/groq",
-      "@opencode-ai/ai/providers/togetherai",
+      "@opencode-ai/ai/providers/anthropic",
+      "@opencode-ai/ai/providers/openai",
+      "@opencode-ai/ai/providers/openai/chat",
+      "@opencode-ai/ai/providers/openai/responses",
+      "@opencode-ai/ai/providers/openai-compatible",
     ]
 
     for (const specifier of packages) {

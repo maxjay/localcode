@@ -2,20 +2,10 @@ import { Config } from "effect"
 import { Auth } from "../src/route.js"
 import type { LanguageModelFactory } from "../src/route/auth-options.js"
 import * as OpenAIChat from "../src/protocols/openai-chat.js"
-import * as AmazonBedrock from "../src/providers/amazon-bedrock.js"
 import * as Anthropic from "../src/providers/anthropic.js"
 import * as AnthropicCompatible from "../src/providers/anthropic-compatible.js"
-import * as Azure from "../src/providers/azure.js"
-import * as Cloudflare from "../src/providers/cloudflare.js"
-import * as Google from "../src/providers/google.js"
-import * as GoogleVertex from "../src/providers/google-vertex.js"
-import * as GoogleVertexChat from "../src/providers/google-vertex-chat.js"
-import * as GoogleVertexMessages from "../src/providers/google-vertex-messages.js"
-import * as GoogleVertexResponses from "../src/providers/google-vertex-responses.js"
 import * as OpenAI from "../src/providers/openai.js"
 import * as OpenAICompatible from "../src/providers/openai-compatible.js"
-import * as OpenRouter from "../src/providers/openrouter.js"
-import * as XAI from "../src/providers/xai.js"
 
 type BaseOptions = {
   readonly baseURL?: string
@@ -113,28 +103,6 @@ OpenAI.configure({ apiKey: "sk-test" }).chat("gpt-4.1-mini", {})
 // @ts-expect-error auth is an override, so OpenAI Chat rejects apiKey with auth.
 OpenAI.configure({ apiKey: "sk-test", auth: Auth.bearer("oauth-token") })
 
-// @ts-expect-error Azure requires at least one of `resourceName` or `baseURL`.
-Azure.configure()
-Azure.configure({ apiKey: "azure-key", resourceName: "resource" }).responses("deployment")
-Azure.configure({ apiKey: configApiKey, resourceName: "resource" }).responses("deployment")
-Azure.configure({ auth: Auth.header("api-key", "azure-key"), resourceName: "resource" }).responses("deployment")
-
-// @ts-expect-error Azure model selectors only accept deployment ids.
-Azure.configure({ apiKey: "azure-key", resourceName: "resource" }).responses("deployment", {})
-
-// @ts-expect-error auth is an override, so Azure rejects apiKey with auth.
-Azure.configure({ resourceName: "resource", apiKey: "azure-key", auth: Auth.header("api-key", "override") })
-
-Azure.configure({ apiKey: "azure-key", resourceName: "resource" }).chat("deployment")
-Azure.configure({ apiKey: configApiKey, resourceName: "resource" }).chat("deployment")
-Azure.configure({ auth: Auth.header("api-key", "azure-key"), resourceName: "resource" }).chat("deployment")
-
-// @ts-expect-error Azure chat model selectors only accept deployment ids.
-Azure.configure({ apiKey: "azure-key", resourceName: "resource" }).chat("deployment", {})
-
-// @ts-expect-error auth is an override, so Azure Chat rejects apiKey with auth.
-Azure.configure({ resourceName: "resource", apiKey: "azure-key", auth: Auth.header("api-key", "override") })
-
 Anthropic.configure({ apiKey: "anthropic-key" }).model("claude-haiku")
 Anthropic.configure({
   apiKey: "anthropic-key",
@@ -169,104 +137,6 @@ AnthropicCompatible.model("compatible-model", {
   baseURL: "https://messages.example.com/v1",
 })
 
-Google.configure({ apiKey: "google-key" }).model("gemini-2.5-flash")
-Google.configure({
-  apiKey: "google-key",
-  providerOptions: { thinkingConfig: { thinkingBudget: 0, includeThoughts: false } },
-}).model("gemini-2.5-flash")
-// @ts-expect-error Google model selectors only accept model ids.
-Google.configure({ apiKey: "google-key" }).model("gemini-2.5-flash", {})
-// @ts-expect-error Gemini thinking budgets must be numbers.
-Google.configure({ providerOptions: { thinkingConfig: { thinkingBudget: "large" } } })
-
-GoogleVertex.configure({
-  apiKey: "vertex-key",
-  providerOptions: { thinkingConfig: { thinkingBudget: 1_024 } },
-}).model("gemini-3.5-flash")
-GoogleVertex.configure({ accessToken: "vertex-token", project: "project" }).model("gemini-3.5-flash")
-GoogleVertex.configure({ auth: Auth.bearer("vertex-token"), project: "project" }).model("gemini-3.5-flash")
-// @ts-expect-error Vertex Gemini model selectors only accept model ids.
-GoogleVertex.configure({ apiKey: "vertex-key" }).model("gemini-3.5-flash", {})
-// @ts-expect-error Vertex Gemini config accepts only one auth source.
-GoogleVertex.configure({ accessToken: "vertex-token", apiKey: "vertex-key", project: "project" })
-// @ts-expect-error Vertex Gemini package settings accept only one auth source.
-GoogleVertex.model("gemini-3.5-flash", { accessToken: "vertex-token", apiKey: "vertex-key", project: "project" })
-
-GoogleVertexChat.configure({ accessToken: "vertex-token", project: "project" }).model("deepseek-ai/deepseek-v3.2-maas")
-GoogleVertexChat.configure({ auth: Auth.bearer("vertex-token"), project: "project" }).model(
-  "deepseek-ai/deepseek-v3.2-maas",
-)
-// @ts-expect-error Vertex Chat package settings do not accept API keys.
-GoogleVertexChat.model("deepseek-ai/deepseek-v3.2-maas", { apiKey: "vertex-key", project: "project" })
-GoogleVertexChat.configure({ accessToken: "vertex-token", project: "project" }).model(
-  "deepseek-ai/deepseek-v3.2-maas",
-  // @ts-expect-error Vertex Chat model selectors only accept model ids.
-  {},
-)
-GoogleVertexChat.configure({
-  accessToken: "vertex-token",
-  // @ts-expect-error Vertex Chat config accepts only one auth source.
-  auth: Auth.bearer("vertex-token"),
-  project: "project",
-})
-
-GoogleVertexResponses.configure({ accessToken: "vertex-token", project: "project" }).model("xai/grok-4.20-reasoning")
-GoogleVertexResponses.configure({ auth: Auth.bearer("vertex-token"), project: "project" }).model(
-  "xai/grok-4.20-reasoning",
-)
-// @ts-expect-error Vertex Responses package settings do not accept API keys.
-GoogleVertexResponses.model("xai/grok-4.20-reasoning", { apiKey: "vertex-key", project: "project" })
-GoogleVertexResponses.configure({ accessToken: "vertex-token", project: "project" }).model(
-  "xai/grok-4.20-reasoning",
-  // @ts-expect-error Vertex Responses model selectors only accept model ids.
-  {},
-)
-GoogleVertexResponses.configure({
-  accessToken: "vertex-token",
-  // @ts-expect-error Vertex Responses config accepts only one auth source.
-  auth: Auth.bearer("vertex-token"),
-  project: "project",
-})
-
-GoogleVertexMessages.configure({
-  accessToken: "vertex-token",
-  project: "project",
-  providerOptions: { thinking: { type: "adaptive", display: "omitted" }, effort: "low" },
-}).model("claude-sonnet-4-6")
-// @ts-expect-error Vertex Messages package settings do not accept API keys.
-GoogleVertexMessages.model("claude-sonnet-4-6", { apiKey: "vertex-key", project: "project" })
-GoogleVertexMessages.configure({ auth: Auth.bearer("vertex-token"), project: "project" }).model("claude-sonnet-4-6")
-GoogleVertexMessages.configure({ accessToken: "vertex-token", project: "project" }).model(
-  "claude-sonnet-4-6",
-  // @ts-expect-error Vertex Messages model selectors only accept model ids.
-  {},
-)
-GoogleVertexMessages.configure({
-  accessToken: "vertex-token",
-  // @ts-expect-error Vertex Messages config accepts only one auth source.
-  auth: Auth.bearer("vertex-token"),
-  project: "project",
-})
-
-AmazonBedrock.configure({ apiKey: "bedrock-key" }).model("anthropic.claude")
-// @ts-expect-error Bedrock model selectors only accept model ids.
-AmazonBedrock.configure({ apiKey: "bedrock-key" }).model("anthropic.claude", {})
-
-OpenRouter.configure({ apiKey: "openrouter-key" }).model("openai/gpt-4o-mini")
-// @ts-expect-error OpenRouter model selectors only accept model ids.
-OpenRouter.configure({ apiKey: "openrouter-key" }).model("openai/gpt-4o-mini", {})
-
-XAI.configure({ apiKey: "xai-key" }).responses("grok-4")
-XAI.configure({ apiKey: "xai-key" }).chat("grok-4")
-// @ts-expect-error xAI Responses selectors only accept model ids.
-XAI.configure({ apiKey: "xai-key" }).responses("grok-4", {})
-// @ts-expect-error xAI Chat selectors only accept model ids.
-XAI.configure({ apiKey: "xai-key" }).chat("grok-4", {})
-
 OpenAICompatible.deepseek.configure({ apiKey: "deepseek-key" }).model("deepseek-chat")
 // @ts-expect-error OpenAI-compatible family selectors only accept model ids.
 OpenAICompatible.deepseek.configure({ apiKey: "deepseek-key" }).model("deepseek-chat", {})
-
-Cloudflare.CloudflareWorkersAI.configure({ accountId: "account", apiKey: "cf-key" }).model("@cf/meta/llama")
-// @ts-expect-error Cloudflare Workers AI model selectors only accept model ids.
-Cloudflare.CloudflareWorkersAI.configure({ accountId: "account", apiKey: "cf-key" }).model("@cf/meta/llama", {})

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import { LanguageModel, Message, ToolResultPart } from "@opencode-ai/ai"
-import { Gemini } from "@opencode-ai/ai/protocols/gemini"
 import { OpenAIResponses } from "@opencode-ai/ai/protocols/openai-responses"
 import { compileRequest } from "@opencode-ai/ai/route/client"
 import { PluginHooks } from "@opencode-ai/core/plugin/hooks"
@@ -46,80 +45,6 @@ const requestInput = (model: LanguageModel) => ({
 })
 
 describe("SessionModelRequest.context options", () => {
-  it.effect("compiles ordered generation and provider overrides without mutating defaults", () =>
-    Effect.gen(function* () {
-      const requests = yield* SessionModelRequest.Service
-      const hooks = yield* PluginHooks.Service
-      const model = Gemini.route
-        .with({
-          generation: { maxTokens: 100, topP: 0.7 },
-          providerOptions: { thinkingConfig: { includeThoughts: true, thinkingBudget: 256 } },
-        })
-        .model({
-          id: "gemini-2.5-flash",
-          defaults: {
-            generation: { temperature: 0.8 },
-            providerOptions: { thinkingConfig: { thinkingBudget: 512 } },
-          },
-        })
-      const baseline = yield* requests.prepare(requestInput(model))
-      expect(baseline.request.generation).toBeUndefined()
-      expect(baseline.request.providerOptions).toBeUndefined()
-      const first = yield* hooks.register("session", "context", (event) =>
-        Effect.sync(() => {
-          expect(event.generation).toEqual({})
-          expect(event.providerOptions).toEqual({})
-          event.generation = {
-            maxTokens: 2048,
-            temperature: 0.2,
-            topK: 40,
-            frequencyPenalty: 0.1,
-            presencePenalty: 0.3,
-            seed: 42,
-            stop: ["END"],
-          }
-          event.providerOptions = { thinkingConfig: { thinkingBudget: 1024 } }
-        }),
-      )
-      const second = yield* hooks.register("session", "context", (event) =>
-        Effect.sync(() => {
-          expect(event.generation.temperature).toBe(0.2)
-          expect(event.providerOptions.thinkingConfig).toEqual({ thinkingBudget: 1024 })
-          event.generation.temperature = 0
-          event.generation.stop?.push("STOP")
-        }),
-      )
-      const prepared = yield* requests.prepare(requestInput(model))
-      expect((yield* compileRequest(prepared.request)).body).toMatchObject({
-        generationConfig: {
-          maxOutputTokens: 2048,
-          temperature: 0,
-          topP: 0.7,
-          topK: 40,
-          frequencyPenalty: 0.1,
-          presencePenalty: 0.3,
-          seed: 42,
-          stopSequences: ["END", "STOP"],
-          thinkingConfig: { includeThoughts: true, thinkingBudget: 1024 },
-        },
-      })
-      // Each new request starts with fresh override objects, even while hooks remain registered.
-      expect((yield* requests.prepare(requestInput(model))).request.generation).toEqual(prepared.request.generation)
-      yield* first.dispose
-      yield* second.dispose
-      const unhooked = yield* requests.prepare(requestInput(model))
-      expect(unhooked.request.generation).toBeUndefined()
-      expect(unhooked.request.providerOptions).toBeUndefined()
-      expect((yield* compileRequest(unhooked.request)).body).toEqual((yield* compileRequest(baseline.request)).body)
-      expect(model.defaults?.generation).toEqual({ temperature: 0.8 })
-      expect(model.route.defaults.generation).toEqual({ maxTokens: 100, topP: 0.7 })
-      expect(model.defaults?.providerOptions).toEqual({ thinkingConfig: { thinkingBudget: 512 } })
-      expect(model.route.defaults.providerOptions).toEqual({
-        thinkingConfig: { includeThoughts: true, thinkingBudget: 256 },
-      })
-    }),
-  )
-
   it.effect("compiles OpenAI semantic reasoning options without revoking WebSocket transport", () =>
     Effect.gen(function* () {
       const requests = yield* SessionModelRequest.Service

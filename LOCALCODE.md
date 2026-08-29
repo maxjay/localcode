@@ -585,3 +585,118 @@ dependencies (`aws4fetch`, `@smithy/eventstream-codec`,
 `@smithy/util-utf8`, `google-auth-library`) — same reasoning as before:
 wired into core's model dispatch, a bigger decision than a dependency
 sweep, not yet requested.
+
+## Task 23: removed the native SaaS provider implementation layer too
+
+Explicitly requested: bin `packages/ai/src/providers/`'s native SDK
+implementations for every provider except Anthropic/OpenAI/
+OpenAI-Compatible, matching Task 21's plugin-layer cut. This is a
+deeper layer than Task 21 touched — these are opencode's own
+Effect-native request/response implementations (not `@ai-sdk/*`
+wrappers), dispatched through a **different** registry than the one
+Task 21 edited: `packages/core/src/provider.ts`'s `builtins` Map (a
+specifier → `import()` loader table for in-repo `@opencode-ai/ai/
+providers/*` modules, checked before the npm-install fallback since
+these are workspace-local, not real npm packages).
+
+**Removed**: `packages/ai/src/providers/{amazon-bedrock*,azure*,
+cerebras,cloudflare,deepinfra,google*,groq,openrouter,togetherai,xai,
+zai}` (12 provider files + 3 subdirectories) and their
+`packages/ai/src/protocols/{bedrock-converse,bedrock-event-stream,
+gemini,google-images,xai-images,xai-responses,zai-images}` +
+`protocols/utils/{bedrock-auth,bedrock-cache,bedrock-media,
+gemini-tool-schema}` support files — all confirmed to have zero
+importers outside the doomed set before deletion. Trimmed both barrel
+files (`providers/index.ts`, `protocols/index.ts`) and
+`packages/core/src/provider.ts`'s `builtins` Map down to just
+anthropic/openai/openai-compatible entries. Trimmed
+`packages/core/src/aisdk-native.ts` (the `@ai-sdk/*` → native-package
+settings-mapping table) and `packages/core/src/model-resolver.ts`
+(`nativeCredentialSettings`, `usesAPIKeyAuth`) down to the same three.
+Removed the now-dead `aws4fetch`, `@smithy/eventstream-codec`,
+`@smithy/util-utf8`, `google-auth-library` from `packages/ai/package.json`.
+
+**One accidental over-deletion, caught and fixed**: `protocols/utils/
+gemini-tool-schema.ts` looked doomed-only at a glance (used by the
+removed `protocols/gemini.ts`) but is *also* imported by
+`protocols/utils/tool-schema.ts` — a generic, still-used tool-schema
+projection module referenced by every kept protocol
+(anthropic-messages, openai-chat, open-responses, openai-responses) via
+a public `LanguageModelToolSchemaCompatibility` enum (`"gemini" |
+"moonshot"`) that any provider — including a custom OpenAI-compatible
+one — can still request. Deleting it broke a real, generic, unrelated
+code path. Restored it (it has zero doomed dependencies of its own —
+just `isRecord` — so nothing else needed to come back with it). Lesson
+carried into every subsequent sweep: never trust "only imported by the
+doomed file" from a narrow grep without checking every importer by the
+file's actual name, since a shared utility can have a name that sounds
+provider-specific.
+
+**Test fallout — this was the bulk of the work.** Given how many test
+files freely mix "OpenAI-family" and doomed-provider cases in the same
+`describe`/parametrized table (a pattern this codebase uses a lot),
+each of the following got surgical edits rather than wholesale
+deletion, keeping every Anthropic/OpenAI/OpenAI-Compatible case intact:
+`packages/ai/test/{exports,cache-policy,image,image.types,
+auth-options.types,provider-package}.test.ts` and
+`packages/ai/test/provider/{openai-chat,openai-responses,
+openai-compatible-chat (no change needed — its one "ZAI" case is
+generic provider-ID-string-keyed protocol code, not an import of the
+removed zai.ts),anthropic-messages,golden.recorded,pdf.recorded,
+error-retention}.test.ts`. Deleted wholesale (100% doomed-provider
+content): `provider/native-providers.test.ts` and every provider-named
+`.test.ts`/`.types.ts`/recording-fixture-directory under
+`packages/ai/test/provider*` and `fixtures/recordings/` for the removed
+providers (azure, bedrock*, cerebras-chat, cloudflare-*, gemini*,
+google-images, google-vertex*, groq recorded, openrouter, xai-images,
+xai-responses, zai-images) — including orphaned fixture JSON files left
+behind after trimming `golden.recorded.test.ts`'s scenario list
+(openrouter/togetherai cassettes with no remaining consumer).
+
+In `packages/core/test/`: `aisdk-native.test.ts` cut from 465 lines
+covering every provider down to 62 (just the OpenAI-family and
+Anthropic cases — the rest tested `map()` switch branches that no
+longer exist). `provider.test.ts` rewritten to load the 5 kept
+`builtins` entries instead of the 9 doomed ones it listed.
+`model-resolver.test.ts` (1,314 lines) got the heaviest surgery:
+5 wholesale-doomed tests deleted (2 Azure, 3 Bedrock Mantle), 2 tests
+that used `@ai-sdk/google` purely as an arbitrary "some AISDK-mapped
+provider" example (nothing Gemini-specific in what they asserted)
+swapped to `@ai-sdk/openai`, 3 parametrized-table tests filtered down
+to their Anthropic/OpenAI/OpenAI-Compatible rows, and 3 more
+wholesale-doomed tests deleted (Vertex Anthropic routing, OpenRouter
+header merging, a table covering only doomed native routes).
+`session-model-request.test.ts`: one test's `Gemini.route` swapped for
+`OpenAIResponses.route` on the (wrong) assumption it was testing
+generic hook-merge behavior — it failed on re-run because the
+assertions were pinned to Gemini's exact `generationConfig` wire shape
+(`maxOutputTokens`/`topK`/etc.), which is genuinely Gemini-specific, so
+the swap was reverted and the test deleted instead (a sibling test
+right after already covers the same hook-merge behavior against
+OpenAI). `aisdk.test.ts` needed no change beyond Task 22's mistral
+fix — its one remaining `"@ai-sdk/azure"` case exercises `aisdk.ts`'s
+generic classification table, which was deliberately kept (see Task 21
+and 22's "important nuance" notes) and still passes correctly.
+`error-retention.test.ts`: one `"Gemini"` case using the real (now
+deleted) `Google` provider import removed from its parametrized list.
+
+**Validation**: cleared every cache again (`.turbo`, all `.ts-dist`,
+all `tsconfig.tsbuildinfo`, including `vendor/`) before the final
+typecheck specifically because of the two prior stale-cache incidents
+this session — came back 23/23 clean with **zero cache hits** across
+the whole workspace. `bun turbo test`: `@opencode-ai/ai` 626 pass / 0
+fail (642 total, down from a much larger doomed-provider-inflated
+count — file count dropped accordingly). `@opencode-ai/core` 3,382
+pass / 2 fail (only the pre-existing root-permission flock failures;
+one real regression from the `session-model-request.test.ts` edit was
+caught by this same run, diagnosed, and fixed before the final
+green pass). `bun install`: clean.
+
+Removed `@opencode-ai/ai/package.json`'s now-fully-dead
+`aws4fetch`/`@smithy/*`/`google-auth-library` dependencies — the last
+of the "external SaaS provider" dependency surface flagged back in
+Task 22 is now gone. What's left in the AI provider surface is exactly
+Anthropic, OpenAI, OpenAI-Compatible (for the local proxy), and the
+`DynamicProviderPlugin` config-driven fallback that can still load an
+arbitrary provider's real npm package on demand if one is ever
+configured by hand.
