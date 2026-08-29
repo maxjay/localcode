@@ -1,3 +1,3 @@
 [submodule "vendor/ghostty-web"]
 	path = vendor/ghostty-web
-	url = https://github.com/anomalyco/ghostty-web
+	url = https://github.com/maxjay/ghostty-web

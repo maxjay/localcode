@@ -96,10 +96,26 @@ Also fixed a real bug found in the vendored copy along the way: its
 own `@types/bun` devDependency, breaking its own `typecheck` script.
 
 Since this makes local edits to `ghostty-web` possible (as the user asked),
-and a submodule can't durably carry commits pushed nowhere, the plan is to
+and a submodule can't durably carry commits pushed nowhere, the plan was to
 point `vendor/ghostty-web`'s remote at a fork under the user's own GitHub
-account once created, rather than upstream `anomalyco/ghostty-web` — in
-progress.
+account once created, rather than upstream `anomalyco/ghostty-web` — **done**.
+The user forked to `maxjay/ghostty-web`; the tsconfig/build-script fix commit
+was re-applied there (the original could not be pushed as-is — it only ever
+existed in a prior session's container — so it was recreated with the same
+message and pushed as a new commit, `440063bb5415536a1b810d8330d83cb6008dc9e0`,
+on branch `claude/localcode-ghostty-fork-1t3vdn`) and `.gitmodules`' url
+repointed at it. `vendor/ghostty-web`'s gitlink in this repo now pins that
+commit, reachable from the fork instead of dangling in a dead container. No
+more "not yet pushed anywhere" caveat.
+
+Re-verifying after the fork hookup surfaced one unrelated pre-existing gap:
+the second dependency-audit pass (below) had removed `@types/mime-types` as
+apparently-dead, but `packages/util/src/fs-util.ts` and
+`packages/core/src/tool/read-filesystem.ts` both import the untyped
+`mime-types` package directly, so `bun turbo typecheck` failed on both.
+Fixed by adding `@types/mime-types` back as a direct devDependency (matching
+its sibling untyped-package entries, e.g. `@types/npm-package-arg`) in both
+packages' `package.json`.
 
 With this fixed, `bun install` now fully succeeds (4032 packages,
 `bun.lock` shrinks by ~3300 lines as it finally drops every deleted SaaS
@@ -125,6 +141,14 @@ package's dependency tree), and:
     in this sandbox's Bun 1.3.11.
 - `bun run generate` (protocol + client codegen) now runs, closing the
   generated-artifact drift flagged throughout this doc.
+
+Re-confirmed after the fork hookup and the `@types/mime-types` fix above:
+`bun install` (3791 packages), `bun turbo typecheck` (23/23 tasks, including
+`ghostty-web`), and `bun turbo test` all still pass, with test failures
+limited to exactly the two environment limitations still reachable in this
+sandbox — `@opencode-ai/server`'s 3 OAuth-port tests and `@opencode-ai/core`'s
+2 `flock`/`effect-flock` tests, both above — nothing new and nothing related
+to `ghostty-web` or `mime-types`.
 
 ## Phase 2: no shipping, no in-core cloud features
 
@@ -308,7 +332,13 @@ telemetry call sites):
   `@openauthjs/openauth`, `@solidjs/start` (a SolidStart meta-framework
   used only by the deleted `console`), `@actions/artifact` (GitHub Actions
   artifact API, used only by the deleted release CI), `@types/react`,
-  `@types/react-dom`, `@types/mime-types`. Checked and kept as genuinely
+  `@types/react-dom`, `@types/mime-types`. **Correction (fork-hookup pass):**
+  `@types/mime-types` was not actually dead — `packages/util/src/fs-util.ts`
+  and `packages/core/src/tool/read-filesystem.ts` both import the untyped
+  `mime-types` package, and typecheck only caught the gap once `bun install`
+  actually dropped the type declarations from `node_modules`. Re-added as a
+  direct devDependency in both packages (see "Getting `bun install` to
+  actually work" above). Checked and kept as genuinely
   used: `drizzle-orm`/`drizzle-kit`/`@cloudflare/workers-types` (all live
   in `packages/core`'s own local SQLite layer and `packages/server`/
   `packages/desktop` — not console/stats leftovers as their names might
