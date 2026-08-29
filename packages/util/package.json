@@ -20,12 +20,8 @@
     "./*": "./src/*.ts"
   },
   "imports": {
-    "#global-roots": {
-      "workerd": "./src/global-roots.workerd.ts",
-      "default": "./src/global-roots.ts"
-    },
+    "#global-roots": "./src/global-roots.ts",
     "#runtime-import": {
-      "workerd": "./src/runtime/import.workerd.ts",
       "bun": "./src/runtime/import.bun.ts",
       "node": "./src/runtime/import.node.ts",
       "default": "./src/runtime/import.bun.ts"

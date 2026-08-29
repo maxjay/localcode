@@ -476,3 +476,112 @@ this task. Trimming it down to match would be a real second stage:
 bigger blast radius, touches core session/model dispatch directly, and
 wasn't part of what was confirmed before starting this task. Flagged
 for the user to decide on separately.
+
+## Task 22: dead "external stuff" sweep — orphans, plus the whole Cloudflare workerd runtime profile
+
+Asked to specifically audit for packages that are "clearly for external
+stuff." A full scan of every direct dependency declared anywhere in the
+repo (214 names) against known cloud/SaaS package patterns turned up:
+
+- **`@cloudflare/workers-types`** — completely unused. The only other
+  mention anywhere in the repo is a code comment in
+  `sqlite.workerd.ts` explicitly saying that file avoids depending on
+  it. Not even wired through a package's own `catalog:` reference.
+  Removed from the root catalog outright.
+- **`electron-updater`** — a genuine miss from Task 16: the code that
+  used it was removed, but the dependency itself was left declared in
+  `packages/desktop/package.json`. Removed.
+
+That surfaced a much bigger find: **the entire Cloudflare Durable
+Object "workerd" runtime profile** — a second, complete alternate
+runtime for running opencode's server inside a Cloudflare Worker
+instead of locally, wired through Node's subpath-`imports` conditional
+exports (`workerd`/`bun`/`node`/`default` branches per module) so it's
+only ever reachable if something bundles with `--conditions=workerd` —
+which nothing in localcode's build path does. Confirmed and removed:
+  - `packages/core/src/{database/sqlite,pty/pty,persistent-pty/binary,
+    filesystem/fff,image/photon-wasm,shell/parser-wasm,
+    util/process-lock-ffi}.workerd.ts` (7 files) + the `"workerd"` key
+    in each corresponding `#foo` entry in `packages/core/package.json`'s
+    `imports` map (the `bun`/`node`/`default` branches — i.e. the real
+    runtime paths — are untouched).
+  - `packages/server/src/workerd.ts` (the Durable Object `fetch()`
+    entry point that replaces every local-only service with an inert
+    stub or a `DurableObjectStorage`-backed one) + its test
+    (`test/workerd.test.ts`) + `script/workerd-probe.ts` and the
+    `probe:workerd` script entry.
+  - `packages/sdk/src/{workerd.ts,effect/workerd.ts,internal/workerd.ts}`
+    — public SDK entry points (`@opencode-ai/sdk/workerd`,
+    `/workerd/effect`) meant for third parties embedding the SDK inside
+    their own Cloudflare Worker; confirmed zero internal consumers.
+    Removed the export subpaths from `packages/sdk/package.json`.
+  - `packages/sdk/script/verify-package.ts` + its `verify:package`
+    script — a publish-verification script that packs every package
+    into a tarball, installs it in a temp consumer, and (among other
+    checks) deploys the packed SDK's workerd build into `miniflare`
+    (Cloudflare's local Workers simulator) via `wrangler`. This was
+    already dead under Task 10's "no shipping" premise (nothing
+    publishes packages anymore) even setting the workerd angle aside,
+    and it would have broken immediately once the workerd exports were
+    gone anyway — removed entirely rather than partially edited.
+  - `packages/codemode/src/interpreter/transpile.workerd.ts` +
+    the `"workerd"` key in its `#transpile` import map.
+  - `packages/util/src/{global-roots,runtime/import}.workerd.ts` +
+    the `"workerd"` keys in their import maps.
+  - Test fallout found by re-running with cold caches (turbo *and*
+    tsgo's own incremental `.tsbuildinfo`, both cleared this time to
+    avoid the exact stale-cache trap from earlier in this session):
+    `packages/core/test/sqlite-workerd.test.ts` and its
+    `test/fixture/durable-object-storage.ts` fixture (mocked Cloudflare
+    `DurableObjectStorage`) — deleted outright, both existed solely for
+    the removed `sqlite.workerd.ts`. `test/sqlite-bundle.test.ts` had
+    one of its two tests explicitly asserting that bundling with
+    `["workerd"]` conditions resolves to `SqliteWorkerd` — removed that
+    one test, kept the other (`default` conditions → `node:sqlite`),
+    which is unrelated and still passes.
+
+Also found and fixed two genuine leftovers from the **previous** task
+(provider-plugin removal) that only lived outside
+`packages/core/test/plugin/` — so they weren't caught by that task's
+narrower sweep: `packages/core/test/provider-mistral.test.ts` (a whole
+282-line file dedicated to testing the removed Mistral provider's real
+media/attachment-normalization behavior via `@ai-sdk/mistral` — the
+package itself has been gone since Task 21) — deleted; and
+`packages/core/test/aisdk.test.ts`'s one test case doing the same via
+`createMistral` inline — removed just that `it.effect(...)` block, kept
+the rest of the file (broad, still-valid `aisdk.ts` dispatch coverage).
+
+**Validation**: `bun install` clean at each step (2,860 packages after
+the two orphan removals). Cleared every cache (`.turbo`, every
+package's `.ts-dist`, every `tsconfig.tsbuildinfo`) before the
+post-workerd-removal typecheck specifically because this session
+already found one stale-cache false negative once before — came back
+23/23 clean with **zero cache hits**, so this is real signal, not a
+replayed one. `bun turbo test` per touched package: codemode 1089/1089,
+server's pre-existing 3 OAuth-port failures only (file count dropped
+17→18→17 as expected with `workerd.test.ts` gone), core initially
+showed 2 new failures beyond the usual pre-existing 2 — both diagnosed
+and fixed (the `sqlite-bundle.test.ts` workerd-condition assertion, and
+the `aisdk.test.ts`/`provider-mistral.test.ts` real leftovers above);
+re-verified each fix passes in isolation. A `LocationWatcher > publishes
+.hg/branch events` failure in the same run was checked and confirmed a
+resource-contention flake (passes cleanly alone), not a regression.
+
+**Checked and left alone** (opt-in or generic, no baked-in external
+target): `@opentelemetry/*` + `@effect/opentelemetry` (gated behind an
+`OTEL_EXPORTER_OTLP_ENDPOINT` env var, falls back to local file logging
+if unset — not a default phone-home); `@npmcli/arborist`/`@npmcli/config`/
+`npm-package-arg` (needed by the `DynamicProviderPlugin` fallback kept
+in Task 21 — npm-registry access is the point of that feature);
+`@modelcontextprotocol/sdk`/`@agentclientprotocol/sdk` (generic,
+user-configured protocols); `react`/`react-dom` (Storybook's own
+tooling only, unrelated to the app runtime).
+
+**Still deferred, unchanged from Task 21's note**: `packages/ai/src/
+providers/`'s native SaaS provider implementations (`amazon-bedrock`,
+`azure`, `google-vertex`, `google`, `groq`, `openrouter`, `togetherai`,
+`xai`, `zai`, `cerebras`, `cloudflare`, `deepinfra`) and their
+dependencies (`aws4fetch`, `@smithy/eventstream-codec`,
+`@smithy/util-utf8`, `google-auth-library`) — same reasoning as before:
+wired into core's model dispatch, a bigger decision than a dependency
+sweep, not yet requested.
