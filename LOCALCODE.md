@@ -62,6 +62,20 @@ by this reduction. A full `bun install` + `bun run typecheck` should be
 re-run in an environment with GitHub access to that tarball to fully close
 this out.
 
+### Phase 2 validation
+
+Same limitation held for the in-core surgery (hosted auth, auto-updater,
+session-share stubs, Sentry telemetry) — no `node_modules`, so no real
+typecheck. Verified instead by: (1) repo-wide grep after each domain for
+every removed symbol/import path, confirming zero dangling references;
+(2) `bun build --target=browser --external '*'` (treats all imports as
+external, so it only checks syntax/JSX, not types) against every file this
+phase edited — all passed; (3) manually tracing each `Effect` requirement-
+type union (`framework/runtime.ts`) to keep it consistent with what
+`index.ts`/`server-process.ts` actually `Effect.provide` after removing
+`Updater.layer`. Still worth a real `bun install && bun run typecheck` in
+an environment with GitHub access, same as Phase 1.
+
 ## Phase 2: no shipping, no in-core cloud features
 
 Everything is now built locally, not published anywhere, and there is no
