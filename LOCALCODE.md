@@ -1,0 +1,63 @@
+# localcode
+
+This repo is a fork of `opencode`, reduced to run as a fully local tool.
+
+## Why "localcode"
+
+The premise: the only AI provider is a local proxy at `localhost:4200`.
+There is no external deployment, no external sharing, no cloud auth, no
+hosted search, no session sharing, no telemetry service to phone home to.
+Every session and every piece of state stays on the machine running it.
+
+Kept client surfaces: TUI, CLI, Desktop (Electron), Web UI, VS Code
+extension. All of them talk to the same local server — none of them are
+being removed. What's being removed is the infrastructure that only exists
+to run `opencode.ai` as a hosted SaaS product alongside the open-source tool.
+
+## Reduction plan
+
+Domains are removed one at a time: delete the package(s), remove any
+root-level references (workspaces glob, scripts, turbo.json, CI workflows),
+then commit. Cross-package import check (done up front): none of the kept
+packages (`core`, `cli`, `server`, `protocol`, `schema`, `client`, `sdk`,
+`ai`, `util`, `ui`, `theme`, `tui`, `app`, `desktop`, `web`, `session-ui`,
+`plugin`, `codemode`, `merman`, `latex`, `sdks/vscode`, dev tooling) import
+from any package below — removal is structurally safe at the package-graph
+level.
+
+| # | Domain | What it was | Status |
+|---|--------|-------------|--------|
+| 1 | `packages/identity` | Brand/logo assets, already unreferenced by any package import | ☐ |
+| 2 | `packages/posts` | Blog, deployed to Cloudflare Pages | ☐ |
+| 3 | `packages/updates` | Cloudflare Worker serving update-check pings | ☐ |
+| 4 | `packages/www` | opencode.ai marketing site + docs site generator | ☐ |
+| 5 | `packages/enterprise` | Enterprise/Teams marketing SSR app | ☐ |
+| 6 | `packages/stats` (server/app/core) | Hosted model-usage telemetry + leaderboard | ☐ |
+| 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☐ |
+| 8 | `packages/containers` | Dockerfiles for CI release builds | ☐ |
+| 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☐ |
+| 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☐ |
+| 11 | `github/` | The `opencode` GitHub Action wrapper (cloud CI integration) | ☐ |
+| 12 | Root config cleanup | `package.json` workspaces/scripts, `turbo.json` task entries, dangling `.github/workflows/*` | ☐ |
+
+Root-level docs describing a deleted service (e.g. `STATS.md`) are removed
+alongside that domain.
+
+## Candidates identified but out of scope for this pass
+
+Found while surveying, not yet acted on — flagging for a future pass rather
+than deleting unilaterally, since they're closer to "how we publish the kept
+client surfaces" than pure cloud-SaaS infra:
+
+- Release/publish tooling (`script/publish.ts`, `script/release/`,
+  `script/reserve-package-names.ts`, `.github/workflows/publish*.yml`,
+  `.github/workflows/release-github-action.yml`) — public npm/VS Code
+  Marketplace/GitHub Release publishing.
+- In-core cloud features: hosted auth (`opencode auth`), session
+  **sharing**, and any sync/telemetry code living inside `core`/`cli`/
+  `server` themselves (as opposed to whole packages). This is code surgery
+  inside packages we're keeping, not a package deletion, and needs its own
+  pass.
+- `.changeset/` — AGENTS.md says changesets aren't used here; one stray file
+  exists. Small, unrelated to cloud infra, cheap to clean up separately.
+- 18 translated `README.*.md` files — bloat, not cloud-related.
