@@ -26,7 +26,6 @@
     "prepare": "husky",
     "reserve-packages": "bun script/reserve-package-names.ts",
     "random": "echo 'Random script'",
-    "sso": "aws sso login --sso-session=opencode --no-browser",
     "test": "echo 'do not run tests from root' && exit 1"
   },
   "workspaces": {
@@ -87,7 +86,6 @@
       "zod": "4.1.8",
       "remeda": "2.26.0",
       "resolve.exports": "2.0.3",
-      "sst": "4.13.1",
       "shiki": "4.4.3",
       "solid-list": "0.3.0",
       "string-width": "7.2.0",
@@ -118,7 +116,6 @@
     "oxlint-tsgolint": "0.21.0",
     "prettier": "3.6.2",
     "semver": "^7.6.0",
-    "sst": "catalog:",
     "turbo": "2.10.2"
   },
   "dependencies": {

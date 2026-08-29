@@ -36,9 +36,9 @@ level.
 | 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☑ |
 | 8 | `packages/containers` | Dockerfiles for CI release builds | ☑ |
 | 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☑ |
-| 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☐ |
-| 11 | `github/` | The `opencode` GitHub Action wrapper (cloud CI integration) | ☐ |
-| 12 | Root config cleanup | `package.json` workspaces/scripts, `turbo.json` task entries, dangling `.github/workflows/*` | ☐ |
+| 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☑ |
+| 11 | `github/`, `.github/workflows/opencode.yml` | The `opencode` GitHub Action wrapper (cloud CI integration + PR-comment bot triggering it) | ☑ |
+| 12 | Root config cleanup | `package.json` workspaces/scripts/deps, `turbo.json` task entries, dangling `.github/workflows/*` | ☑ (done incrementally alongside each domain above) |
 
 Root-level docs describing a deleted service (e.g. `STATS.md`) are removed
 alongside that domain.
