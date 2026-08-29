@@ -127,6 +127,35 @@ telemetry call sites):
 - The `opencode stats` CLI command (`packages/cli/src/commands/handlers/stats.ts`)
   only queries the user's own local server — not a cloud service. Left alone.
 
+**Removed:**
+
+- `packages/core/src/plugin/provider/opencode.ts` (+ its test) — the built-in
+  "opencode zen" provider plugin and its device-code OAuth flow against
+  `opencode.ai/console`. Deregistered from `packages/core/src/plugin/provider.ts`.
+- `packages/cli/src/services/updater.ts`, `updater-action.ts`, `updater.test.ts`
+  — the CLI's auto-update checker. Removed the `Updater.Service`/`Updater.layer`
+  wiring from `server-process.ts` (including its 10-minute repeating check
+  loop on every local server), `index.ts`, `framework/runtime.ts`'s
+  requirement types, and the one-shot check in `commands/handlers/default.ts`.
+
+**Left in place (not wired to any live behavior, low-value/high-risk to touch this pass):**
+
+- `share`/`autoshare` and `autoupdate` config schema fields (`packages/schema`,
+  `packages/core/src/v1/config`) — dormant, nothing reads them to gate
+  behavior now. Removing them means schema+protocol+openapi+client codegen
+  churn for zero functional change, and this environment can't run the
+  generator to verify it (see Validation).
+- The two `unavailable("Sharing")`/`unavailable("Unsharing")` TUI command
+  stubs and the `share.mdx` docs page (+ translations) describing a hosted
+  feature that isn't implemented — cosmetic, left for a future doc/cleanup pass.
+- `packages/desktop/src/main/updater/*` — the Electron app's own update
+  checker. It's gated by `UPDATER_ENABLED = app.isPackaged && CHANNEL !== "dev"`,
+  and nothing in our local build flow sets `OPENCODE_CHANNEL` to `beta`/`prod`
+  anymore (that only ever happened in the release CI we deleted), so it's
+  already inert by construction. Not excised — Electron IPC plumbing across
+  main/renderer/shared, higher risk to touch without a way to verify the
+  build here.
+
 ## Candidates identified but out of scope for this pass
 
 Found while surveying, not yet acted on — flagging for a future pass rather
