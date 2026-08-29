@@ -363,3 +363,116 @@ packages typecheck clean. One harmless dangling reference left as-is:
 under `anomalyco/opencode`'s GitHub raw content URL (external, for
 Linux AppStream metadata) — not a reference to the deleted local
 package.
+
+## Task 21: cut the provider *plugin* layer down to Anthropic + OpenAI
+
+The premise ("the only AI provider is a local proxy at `localhost:4200`,
+speaking Anthropic and OpenAI shapes") means the client never needs
+`opencode`'s support for the other 25+ SaaS model providers. That support
+lives in `packages/core/src/plugin/provider.ts`'s `ProviderPlugins` array,
+which statically registered 29 provider plugins (Alibaba, Amazon Bedrock,
+Anthropic, Azure, Cerebras, Cloudflare AI Gateway, Cloudflare Workers AI,
+Cohere, Gateway, GitHub Copilot, GitLab, Google Vertex, Kilo, LLM Gateway,
+LM Studio, Mistral, Nvidia, Ollama, OpenAI, OpenAI-Compatible, OpenRouter,
+Perplexity, SAP AI Core, Vercel, Venice, vLLM, xAI, Zenmux, Dynamic), each
+its own file handling that provider's catalog metadata, auth/OAuth flow,
+and (for the "blessed" ones) an `@ai-sdk/*` SDK import.
+
+**What was removed** (26 plugin files, ~80 files total including tests
+and orphaned support code):
+`alibaba.ts, amazon-bedrock.ts, azure.ts, cerebras.ts,
+cloudflare-ai-gateway.ts, cloudflare-workers-ai.ts, cohere.ts,
+configured.ts, factory.ts, gateway.ts, github-copilot.ts, gitlab.ts,
+google-vertex.ts, kilo.ts, llmgateway.ts, lmstudio.ts, mistral.ts,
+nvidia.ts, ollama.ts, openrouter.ts, perplexity.ts, sap-ai-core.ts,
+snowflake-cortex.ts, venice.ts, vercel.ts, vllm.ts, xai.ts, zenmux.ts`
+plus their 21 test files. `configured.ts` and `factory.ts` were shared
+helpers used only by the removed plugins, so they became dead code and
+went too. Discovered along the way: `packages/core/src/github-copilot/`
+(a whole support subsystem — `copilot-provider.ts`, `models.ts`, chat/
+responses transport code, 5 test files) existed only to back
+`github-copilot.ts` and was fully orphaned once that plugin was gone —
+removed in the same pass.
+
+**Kept**: `anthropic.ts`, `openai.ts` (the ChatGPT Pro/Plus OAuth flow),
+`openai-compatible.ts` (generic OpenAI-shaped SDK loader — what a
+config-only custom provider like the local proxy would use),
+`dynamic.ts` + `sdk-factory.ts` (the catch-all fallback: if a user
+configures a provider that isn't pre-registered, this npm-installs
+whatever SDK package the config names, on demand, at runtime — kept
+because it costs nothing bundled and preserves the ability to add a
+provider later purely through config, no code changes).
+
+**Important nuance**: this doesn't brick generic multi-provider support
+outright. `packages/core/src/aisdk.ts` still carries package-name-keyed
+routing tables (`providerOptionKey`, `mapBodyToProviderOptions`, etc.)
+that recognize `@ai-sdk/azure`, `@ai-sdk/amazon-bedrock`, and friends by
+string — those branches are dead in practice now (nothing registers
+those catalog entries) but stay harmless, and would still work correctly
+if someone manually configured one of those providers and let
+`DynamicProviderPlugin` install its SDK on the fly. What's gone is the
+*pre-built convenience*: auto-registered catalog entries, blessed/
+bundled SDK dependencies, and OAuth device-code flows for each.
+
+**Dependencies removed** from `packages/core/package.json`: `@ai-sdk/
+alibaba`, `@ai-sdk/amazon-bedrock`, `@ai-sdk/azure`, `@ai-sdk/cohere`,
+`@ai-sdk/gateway`, `@ai-sdk/google-vertex`, `@ai-sdk/mistral`, `@ai-sdk/
+perplexity`, `@ai-sdk/vercel`, `@aws-sdk/credential-providers`,
+`google-auth-library`, `venice-ai-sdk-provider`, `ai-gateway-provider`,
+`gitlab-ai-provider` (the last two were only ever referenced by
+provider-ID-classification strings, not actually imported, once their
+plugin files were gone). Kept: `@ai-sdk/anthropic`, `@ai-sdk/
+openai-compatible`, `@ai-sdk/provider`, `@ai-sdk/provider-utils`.
+Removed the now-orphaned `@ai-sdk/mistral@3.0.51` patch (root
+`package.json` + the patch file itself).
+
+**A real pre-existing regression this surfaced**: `@types/mime-types`
+had been removed from root `devDependencies` in Task 19's second
+dependency-audit pass, but `packages/util/src/fs-util.ts` and
+`packages/core/src/tool/read-filesystem.ts` both import the untyped
+`mime-types` package directly and need it. This had been silently
+masked by turbo's typecheck cache the whole time (both packages kept
+showing as cache hits) until this pass's dependency-graph changes
+forced a real cache invalidation and the `TS7016` errors surfaced. Fixed
+by adding `@types/mime-types` as each package's own devDependency
+(matching how `packages/util` already declares `@types/cross-spawn` and
+similar) rather than restoring it at the root.
+
+**UI cleanup**: trimmed `packages/app/src/providers/catalog/order.ts`'s
+`popularProviders`, `packages/app/src/providers/connect/dialog.tsx`'s
+`featured`, and `packages/app/src/providers/models/unpaid.tsx`'s
+`featuredProviders` lists down to `["anthropic", "openai"]` — they'd
+been listing `opencode`/`opencode-go` (already-dead since Task 12's zen
+removal) alongside `openrouter`/`vercel`/`github-copilot` (just removed
+here). Left a couple of harmless per-provider note-key lookups
+(`packages/app/src/settings/providers/providers.tsx`,
+`packages/tui/src/component/dialog-integration.tsx`) and a Storybook
+fixture (`dialog.stories.tsx`) that names `"openrouter"` as example mock
+data — none of these error or do anything when the provider ID they
+reference is absent from the catalog.
+
+**Validation**: `bun turbo typecheck` (23/23 packages clean),
+`bun turbo test --filter=@opencode-ai/core` run via the correct
+`bun run test` path (3,418 pass / 262 skip / 2 fail — the 2 are the
+already-documented pre-existing root-permission flock failures, not a
+regression), full `bun turbo test` across the workspace (server's 3
+pre-existing OpenAI-OAuth-port/IPv6 failures, one TUI rendering test
+that failed only under full-workspace resource contention and passed
+cleanly 17/17 when re-run in isolation — confirmed flake, not a
+regression). Clean `rm -rf node_modules && bun install`: **2,868
+packages** (down from 3,049 before this task).
+
+**Deferred as a separate, bigger decision (not done this pass)**:
+`packages/ai/src/providers/` is a second, deeper layer — opencode's own
+native SDK implementations (fetch/streaming logic written directly
+against Effect, not wrapping `@ai-sdk/*` packages) for `amazon-bedrock`,
+`azure`, `google-vertex`, `google`, `groq`, `openrouter`, `togetherai`,
+`xai`, `zai`, `cerebras`, `cloudflare`, `deepinfra`, alongside `openai`,
+`openai-compatible`, and `anthropic`/`anthropic-compatible` (which are
+kept either way). This layer is wired into load-bearing core dispatch
+code — `packages/core/src/provider.ts`, `model-resolver.ts`,
+`aisdk-native.ts` — not just the plugin registration layer touched in
+this task. Trimming it down to match would be a real second stage:
+bigger blast radius, touches core session/model dispatch directly, and
+wasn't part of what was confirmed before starting this task. Flagged
+for the user to decide on separately.
