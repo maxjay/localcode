@@ -119,11 +119,17 @@ telemetry call sites):
   describing a hosted feature that doesn't exist here. Low-risk cleanup:
   remove the dead stub commands and the misleading docs; leave the harmless
   dormant config field (generic config plumbing, not worth the schema churn).
-- **Telemetry is real**: Sentry crash reporting is wired into `packages/app`
-  (`entry.tsx`, `app.tsx`, `shell/errors/error.tsx`, `vite.config.ts`,
-  `vite.pwa.ts`) and `packages/desktop` (`renderer/startup/sentry.ts`,
-  `renderer/index.tsx`, `electron.vite.config.ts`). No PostHog found outside
-  the already-deleted `script/stats.ts`.
+- **Telemetry is real, now removed**: Sentry crash reporting was wired into
+  `packages/app` (`entry.tsx` init, `app.tsx`'s error-boundary
+  `captureException`, `shell/errors/error.tsx`'s manual "Report" button,
+  `vite.config.ts`'s source-map-upload plugin) and `packages/desktop`
+  (`renderer/startup/sentry.ts`, `renderer/index.tsx`,
+  `electron.vite.config.ts`'s equivalent plugin). All of it — including the
+  `@sentry/solid`/`@sentry/vite-plugin` catalog entries and both packages'
+  dependencies, the `VITE_SENTRY_*` env typings, and the manual-report UI —
+  removed; `packages/desktop/src/renderer/startup/sentry.ts`'s surviving
+  `desktopVersion()` export moved to a new `startup/version.ts`. No PostHog
+  found outside the already-deleted `script/stats.ts`.
 - The `opencode stats` CLI command (`packages/cli/src/commands/handlers/stats.ts`)
   only queries the user's own local server — not a cloud service. Left alone.
 
