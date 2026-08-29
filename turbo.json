@@ -43,9 +43,6 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
-    "@opencode-ai/function#test": {
-      "outputs": []
-    },
     "@opencode-ai/httpapi-codegen#test": {
       "outputs": []
     },

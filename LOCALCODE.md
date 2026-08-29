@@ -32,8 +32,8 @@ level.
 | 3 | `packages/updates` | Cloudflare Worker serving update-check pings | ☑ |
 | 4 | `packages/www` | opencode.ai marketing site + docs site generator | ☑ |
 | 5 | `packages/enterprise` | Enterprise/Teams marketing SSR app | ☑ |
-| 6 | `packages/stats` (server/app/core) | Hosted model-usage telemetry + leaderboard | ☐ |
-| 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☐ |
+| 6 | `packages/stats` (server/app/core), root `STATS.md` + `script/stats.ts` | Hosted model-usage telemetry + leaderboard, plus the PostHog download-stats cron script | ☑ |
+| 7 | `packages/function` | SST Lambda (GitHub App API glue) | ☑ |
 | 8 | `packages/containers` | Dockerfiles for CI release builds | ☐ |
 | 9 | `packages/console` (app/core/function/mail/resource/support) | Hosted account/billing/support SaaS console (~50M) | ☐ |
 | 10 | `infra/`, root `sst.config.ts`, root `sst-env.d.ts` | SST/AWS/Cloudflare infra-as-code tying the above together | ☐ |
