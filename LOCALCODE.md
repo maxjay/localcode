@@ -61,6 +61,12 @@ client surfaces" than pure cloud-SaaS infra:
 - `.changeset/` — AGENTS.md says changesets aren't used here; one stray file
   exists. Small, unrelated to cloud infra, cheap to clean up separately.
 - 18 translated `README.*.md` files — bloat, not cloud-related.
+- Root `dependencies`/`devDependencies` still likely carry other packages
+  that were only ever used by a now-deleted package (e.g. Sentry, mail,
+  billing, or drizzle-related catalog entries) — a full unused-dependency
+  audit across the whole catalog wasn't done this pass; only entries
+  provably unreferenced anywhere in the tree were removed
+  (`@aws-sdk/client-s3`, `heap-snapshot-toolkit`, `sst`).
 - `packages/cli/src/config/schema.ts` `SchemaURL` (`https://opencode.ai/v2/cli.json`)
   — config files still get a `$schema` pointing at an externally-hosted
   schema (previously generated into `packages/www/public/cli.json`, now a
