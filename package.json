@@ -22,7 +22,7 @@
     "typecheck:profile": "bun script/profile-typecheck.ts",
     "typecheck:profile:packages": "bun script/profile-typecheck-packages.ts",
     "upgrade-opentui": "bun run script/upgrade-opentui.ts",
-    "build:ghostty-web": "bun run --cwd vendor/ghostty-web build",
+    "build:ghostty-web": "bun run --cwd vendor/ghostty-web build-from-source",
     "postinstall": "bun run --cwd packages/core fix-node-pty",
     "prepare": "husky",
     "random": "echo 'Random script'",
